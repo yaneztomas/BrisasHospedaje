@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cabañas Brisas Quisqueñas — Tu Refugio en el Litoral Central</title>
+  <meta name="description" content="Cabañas Brisas Quisqueñas: Hospedaje frente al mar en Av. Francia 0149, El Quisco, Litoral Central. 4 cabañas completamente equipadas, piscina privada, tinaja caliente y descanso garantizado.">
+  <link rel="icon" href="img/logo.webp" type="image/webp">
+
+  <!-- Tipografías de Google Fonts: Montserrat (misma tipografía geométrica del logo oficial) + Inter (lectura) + Playfair Display (toques boutique) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+
+  <!-- Estilos CSS Principales (Separados en archivo independiente) -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- ==========================================================================
+       BARRA DE NAVEGACIÓN
+       ========================================================================== -->
+  <nav class="navbar" id="navbar">
+    <div class="container">
+      <a href="#inicio" class="navbar-brand">
+        <img src="img/logo.webp" alt="Logo Cabañas Brisas Quisqueñas" class="brand-logo-img">
+        <div class="brand-text-wrap">
+          <span class="brand-title">Brisas Quisqueñas</span>
+          <span class="brand-subtitle">Hospedaje Costero</span>
+        </div>
+      </a>
+
+      <!-- Botón Menú Móvil -->
+      <button class="nav-toggle" id="navToggle" aria-label="Abrir menú de navegación">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      <!-- Enlaces del Menú -->
+      <ul class="nav-links" id="navLinks">
+        <li><a href="#inicio">Inicio</a></li>
+        <li><a href="#nosotros">El Lugar</a></li>
+        <li><a href="#cabanas">Cabañas</a></li>
+        <li><a href="#casa-independiente">Casa Independiente</a></li>
+        <li><a href="#servicios">Servicios</a></li>
+        <li><a href="#galeria">Galería</a></li>
+        <li><a href="#contacto" class="btn-nav-reserve">Reservar Ahora</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- ==========================================================================
+       HERO PRINCIPAL - FOTOGRAFÍA PANORÁMICA DE LA CABAÑA Y VISTA AL MAR
+       ========================================================================== -->
+  <header class="hero-panoramic" id="inicio">
+    <div class="container">
+      <!-- Logo circular oficial en el Hero -->
+      <div class="hero-brand-emblem">
+        <img src="img/logo.webp" alt="Logo Cabañas Brisas Quisqueñas" class="hero-logo-img">
+      </div>
+
+      <h1 class="hero-title">
+        Cabañas <span class="highlight">Brisas Quisqueñas</span>
+      </h1>
+
+      <p class="hero-subtitle">
+        Tu refugio frente al océano para descansar y renovarte
+      </p>
+
+      <div class="hero-actions">
+        <a href="#cabanas" class="btn-secondary-hero">
+          Ver cabañas
+        </a>
+        <a href="#contacto" class="btn-primary-hero">
+          Consultar Disponibilidad
+        </a>
+      </div>
+    </div>
+
+    <!-- Indicador de desplazamiento hacia abajo -->
+    <a href="#nosotros" class="hero-scroll-btn" aria-label="Bajar a la sección sobre el lugar">
+      <span>Descubrir</span>
+      <div class="scroll-arrow"></div>
+    </a>
+  </header>
+
+  <!-- ==========================================================================
+       SECCIÓN SOBRE EL COMPLEJO / EL LUGAR
+       ========================================================================== -->
+  <section class="about" id="nosotros">
+    <div class="container">
+      <div class="about-grid">
+        <!-- Imagen Destacada Única: Tinaja Caliente -->
+        <div class="about-single-image">
+          <img src="img/tinaja.jpg" alt="Tinaja caliente de madera en Cabañas Brisas Quisqueñas" loading="lazy">
+          <div class="image-experience-badge">
+            <span>Tinaja Caliente Bajo las Estrellas</span>
+          </div>
+        </div>
+
+        <!-- Contenido Descriptivo -->
+        <div class="about-content">
+          <div class="section-tag">Bienvenido al Descanso</div>
+          <h2>Un Entorno Natural con Vista al Océano</h2>
+          <p>
+            En <strong>Cabañas Brisas Quisqueñas</strong> combinamos la calidez del hogar con el encanto
+            del litoral chileno. Nuestro recinto cuenta con <strong>4 cabañas independientes</strong> diseñadas
+            para brindar privacidad, comodidad y desconexión total.
+          </p>
+          <p>
+            Disfruta de refrescantes tardes en nuestra piscina, relájate al atardecer en la tinaja caliente a leña,
+            y pasea por los jardines con una hermosa panorámica hacia el mar.
+          </p>
+
+          <!-- Lista Simple de Características sin iconos -->
+          <ul class="about-simple-list">
+            <li>Piscina privada</li>
+            <li>Tinaja caliente</li>
+            <li>4 cabañas únicas</li>
+            <li>Ubicación a pasos del borde costero</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       SECCIÓN DE LAS 4 CABAÑAS (CON DETALLES COMPLETOS)
+       ========================================================================== -->
+  <section class="cabanas-section" id="cabanas">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Nuestras Unidades</span>
+        <h2>Elige la Cabaña Ideal Para Tu Estadía</h2>
+        <div class="divider"></div>
+        <p class="section-subtitle">
+          Disponemos de 4 cabañas con distintas capacidades, pensadas para parejas, familias o escapadas grupales.
+        </p>
+      </div>
+
+      <div class="cabanas-list">
+
+        <!-- ==================== CABAÑA 1 ==================== -->
+        <article class="cabana-card" id="cabana-1">
+          <div class="cabana-gallery-col zoom-trigger" data-img="img/cabana-habitacion2.jpg" data-caption="Cabaña Brisa Marina">
+            <img src="img/cabana-habitacion2.jpg" alt="Dormitorio Cabaña 1" loading="lazy">
+          </div>
+          <div class="cabana-details-col">
+            <div class="cabana-meta-top">
+              <div class="cabana-title-row">
+                <h3 class="cabana-title">Cabaña Brisa Marina</h3>
+                <a href="#contacto" class="btn-book-cabana" data-cabana="Cabaña 1 - Brisa Marina">Consultar Cabaña</a>
+              </div>
+              <p class="cabana-slogan">Intimidad y calidez a minutos de la playa</p>
+              <p class="cabana-description">
+                <!-- COMPLETAR: Puedes editar la descripción de la Cabaña 1 aquí -->
+                Cabaña acogedora y luminosa, decorada con tonos cálidos y mobiliario de madera.
+                Excelente opción para una escapada romántica o descanso reparador junto a la costa.
+              </p>
+            </div>
+
+            <!-- BOX DE CARACTERÍSTICAS Y QUÉ CONTEMPLA (CABAÑA 1) -->
+            <div class="cabana-specs-box">
+              <div class="specs-box-header">
+                <span class="specs-box-title">¿Qué contempla esta cabaña?</span>
+              </div>
+              <div class="specs-grid">
+                <!-- Item 1: Capacidad -->
+                <div class="spec-item">
+                  <span class="spec-label">Capacidad</span>
+                  <span class="spec-value"><!-- COMPLETAR: Ej: 2 Personas --> 2 a 3 personas</span>
+                </div>
+                <!-- Item 2: Dormitorios y Camas -->
+                <div class="spec-item">
+                  <span class="spec-label">Dormitorios</span>
+                  <span class="spec-value"><!-- COMPLETAR: Ej: 1 Dormitorio (Cama Matrimonial) --> 1 Dorm. (Cama 2 plazas)</span>
+                </div>
+                <!-- Item 3: Baño -->
+                <div class="spec-item">
+                  <span class="spec-label">Baño</span>
+                  <span class="spec-value"><!-- COMPLETAR: Ej: 1 Baño privado con agua caliente --> 1 Baño privado c/ agua caliente</span>
+                </div>
+                <!-- Item 4: Cocina -->
+                <div class="spec-item">
+                  <span class="spec-label">Cocina</span>
+                  <span class="spec-value"><!-- COMPLETAR: Ej: Equipada (refrigerador, vajilla, cocina) --> Totalmente equipada</span>
+                </div>
+                <!-- Item 5: Conectividad / Entretención -->
+                <div class="spec-item">
+                  <span class="spec-label">Entretenimiento</span>
+                  <span class="spec-value"><!-- COMPLETAR: Ej: TV Cable / WiFi --> TV cable & WiFi</span>
+                </div>
+                <!-- Item 6: Estacionamiento -->
+                <div class="spec-item">
+                  <span class="spec-label">Estacionamiento</span>
+                  <span class="spec-value"><!-- COMPLETAR: Ej: 1 Vehículo dentro del recinto --> 1 Vehículo incluido</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- ==================== CABAÑA 2 ==================== -->
+        <article class="cabana-card reverse" id="cabana-2">
+          <div class="cabana-gallery-col zoom-trigger" data-img="img/cabana-habitacion1.jpg" data-caption="Cabaña Ola Serena">
+            <img src="img/cabana-habitacion1.jpg" alt="Interior Cabaña 2" loading="lazy">
+          </div>
+          <div class="cabana-details-col">
+            <div class="cabana-meta-top">
+              <div class="cabana-title-row">
+                <h3 class="cabana-title">Cabaña Ola Serena</h3>
+                <a href="#contacto" class="btn-book-cabana" data-cabana="Cabaña 2 - Ola Serena">Consultar Cabaña</a>
+              </div>
+              <p class="cabana-slogan">Descanso y tranquilidad en un espacio armonioso</p>
+              <p class="cabana-description">
+                <!-- COMPLETAR: Puedes editar la descripción de la Cabaña 2 aquí -->
+                Ambiente fresco y contemporáneo en tonos suaves. Cuenta con óptima iluminación natural,
+                espacios diseñados para el confort y acceso directo a las áreas de piscina y jardines.
+              </p>
+            </div>
+
+            <!-- BOX DE CARACTERÍSTICAS Y QUÉ CONTEMPLA (CABAÑA 2) -->
+            <div class="cabana-specs-box">
+              <div class="specs-box-header">
+                <span class="specs-box-title">¿Qué contempla esta cabaña?</span>
+              </div>
+              <div class="specs-grid">
+                <div class="spec-item">
+                  <span class="spec-label">Capacidad</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> 2 a 4 personas</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Dormitorios</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> Matrimonial + sofá cama</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Baño</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> 1 Baño completo privado</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Cocina</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> Cocina americana</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Conexión</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> WiFi alta velocidad</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Estacionamiento</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> Incluido en el recinto</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- ==================== CABAÑA 3 ==================== -->
+        <article class="cabana-card" id="cabana-3">
+          <div class="cabana-gallery-col zoom-trigger" data-img="img/cabana-habitacion3.jpg" data-caption="Cabaña Arena Dorada">
+            <img src="img/cabana-habitacion3.jpg" alt="Dormitorio con literas Cabaña 3" loading="lazy">
+          </div>
+          <div class="cabana-details-col">
+            <div class="cabana-meta-top">
+              <div class="cabana-title-row">
+                <h3 class="cabana-title">Cabaña Arena Dorada</h3>
+                <a href="#contacto" class="btn-book-cabana" data-cabana="Cabaña 3 - Arena Dorada">Consultar Cabaña</a>
+              </div>
+              <p class="cabana-slogan">Amplia y equipada para compartir en familia</p>
+              <p class="cabana-description">
+                <!-- COMPLETAR: Puedes editar la descripción de la Cabaña 3 aquí -->
+                Diseñada especialmente para grupos familiares o amigos. Dispone de cama matrimonial
+                más camarote / literas, garantizando comodidad e independencia para todos los ocupantes.
+              </p>
+            </div>
+
+            <!-- BOX DE CARACTERÍSTICAS Y QUÉ CONTEMPLA (CABAÑA 3) -->
+            <div class="cabana-specs-box">
+              <div class="specs-box-header">
+                <span class="specs-box-title">¿Qué contempla esta cabaña?</span>
+              </div>
+              <div class="specs-grid">
+                <div class="spec-item">
+                  <span class="spec-label">Capacidad</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> 4 a 5 personas</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Dormitorios</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> 1 Cama 2 pl. + Literas</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Baño</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> Amplio c/ agua caliente</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Cocina</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> Vajilla familiar completa</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Equipamiento</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> Smart TV / WiFi / Comedor</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Estacionamiento</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> Espacio para vehículo</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- ==================== CABAÑA 4 ==================== -->
+        <article class="cabana-card reverse" id="cabana-4">
+          <div class="cabana-gallery-col zoom-trigger" data-img="img/hero-bg.jpg" data-caption="Cabaña Sol Poniente">
+            <img src="img/hero-bg.jpg" alt="Vista exterior Cabaña 4" loading="lazy">
+          </div>
+          <div class="cabana-details-col">
+            <div class="cabana-meta-top">
+              <div class="cabana-title-row">
+                <h3 class="cabana-title">Cabaña Sol Poniente</h3>
+                <a href="#contacto" class="btn-book-cabana" data-cabana="Cabaña 4 - Sol Poniente">Consultar Cabaña</a>
+              </div>
+              <p class="cabana-slogan">Nuestra cabaña estelar con las mejores puestas de sol</p>
+              <p class="cabana-description">
+                <!-- COMPLETAR: Puedes editar la descripción de la Cabaña 4 aquí -->
+                Disfruta de una ubicación privilegiada con vista panorámica a la bahía y al mar.
+                Ideal para quienes valoran atardeceres mágicos, privacidad y una experiencia costera superior.
+              </p>
+            </div>
+
+            <!-- BOX DE CARACTERÍSTICAS Y QUÉ CONTEMPLA (CABAÑA 4) -->
+            <div class="cabana-specs-box">
+              <div class="specs-box-header">
+                <span class="specs-box-title">¿Qué contempla esta cabaña?</span>
+              </div>
+              <div class="specs-grid">
+                <div class="spec-item">
+                  <span class="spec-label">Capacidad</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> 4 a 6 personas</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Vista</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> Vista directa al mar</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Dormitorios</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> 2 Dormitorios indep.</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Baño</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> 1 Baño privado equipado</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Cocina</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> Completa con microondas</span>
+                </div>
+                <div class="spec-item">
+                  <span class="spec-label">Estacionamiento</span>
+                  <span class="spec-value"><!-- COMPLETAR: --> Seguro en el predio</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       SECCIÓN CASA INDEPENDIENTE (GRAN CAPACIDAD - HASTA 10 PERSONAS)
+       ========================================================================== -->
+  <section class="casa-section" id="casa-independiente">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag" style="background: rgba(231,111,81,0.12); color: var(--terracotta);">Alojamiento Familiar & Grupos</span>
+        <h2>Casa Independiente en El Quisco</h2>
+        <div class="divider"></div>
+        <p class="section-subtitle">
+          Amplia casa independiente pensada para familias numerosas o grupos de amigos que buscan exclusividad y confort total.
+        </p>
+      </div>
+
+      <div class="casa-card-showcase">
+        <div class="casa-image-col zoom-trigger" data-img="img/casa-independiente.jpg" data-caption="Casa Independiente - Hasta 10 Personas en El Quisco">
+          <img src="img/casa-independiente.jpg" alt="Fachada y jardín de Casa Independiente en El Quisco" loading="lazy">
+          <div class="casa-badge-overlay">
+            <span>Gran Capacidad • Hasta 10 personas</span>
+          </div>
+        </div>
+
+        <div class="casa-info-col">
+          <div class="casa-header-row">
+            <div class="casa-title-wrap">
+              <span class="casa-tag-top">Exclusividad & Amplitud</span>
+              <h3 class="casa-title">Casa Independiente El Quisco</h3>
+              <p class="casa-location-highlight">📍 A solo 4 minutos de la playa de El Quisco</p>
+            </div>
+            <a href="#contacto" class="btn-book-casa" data-cabana="Casa Independiente (Hasta 10 personas)">
+              Consultar Casa
+            </a>
+          </div>
+
+          <p class="casa-description">
+            Nuestra casa independiente ofrece el espacio, la comodidad y la independencia que tu grupo necesita. Cuenta con amplio patio exterior con terraza y área verde, parrilla privada para disfrutar de deliciosos asados al aire libre y una ubicación inmejorable a pasos del litoral.
+          </p>
+
+          <!-- BOX DE CARACTERÍSTICAS DE LA CASA INDEPENDIENTE -->
+          <div class="cabana-specs-box">
+            <div class="specs-box-header">
+              <span class="specs-box-title">¿Qué contempla la Casa Independiente?</span>
+            </div>
+            <div class="specs-grid">
+              <div class="spec-item">
+                <span class="spec-label">Capacidad</span>
+                <span class="spec-value">Hasta 10 personas</span>
+              </div>
+              <div class="spec-item">
+                <span class="spec-label">Habitaciones</span>
+                <span class="spec-value">3 Dormitorios equipados</span>
+              </div>
+              <div class="spec-item">
+                <span class="spec-label">Baño</span>
+                <span class="spec-value">1 Baño completo</span>
+              </div>
+              <div class="spec-item">
+                <span class="spec-label">Parrilla</span>
+                <span class="spec-value">Parrilla propia para asados</span>
+              </div>
+              <div class="spec-item">
+                <span class="spec-label">Conectividad</span>
+                <span class="spec-value">WiFi & TV por cable</span>
+              </div>
+              <div class="spec-item">
+                <span class="spec-label">Estacionamiento</span>
+                <span class="spec-value">Estacionamiento privado incluido</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       SERVICIOS Y ESPACIOS (SLIDER EN UNA SOLA FILA CON FOTOGRAFÍAS Y RELEVANCIA)
+       ========================================================================== -->
+  <section class="amenities-section" id="servicios">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag" style="background: rgba(233,196,106,0.15); color: var(--sand-gold);">Instalaciones & Servicios</span>
+        <h2>Nuestros Servicios y Espacios</h2>
+        <div class="divider"></div>
+        <p class="section-subtitle">
+          Descubre los servicios incluidos en tu reserva y nuestras comodidades opcionales.
+        </p>
+      </div>
+
+      <!-- Carrusel en una sola fila con navegación por flechas -->
+      <div class="services-carousel-wrapper">
+        <!-- Flecha Anterior -->
+        <button class="carousel-nav-btn prev" id="servPrevBtn" aria-label="Ver servicio anterior">
+          &#10094;
+        </button>
+
+        <!-- Pista de Servicios -->
+        <div class="services-carousel-track" id="servTrack">
+
+          <!-- 1. ZONA DE PARRILLAS / QUINCHO (A PASOS DE LA PLAYA) -->
+          <article class="service-card-item">
+            <div class="service-card-media">
+              <span class="service-type-badge badge-included">Servicio Incluido</span>
+              <img src="img/quincho.jpg" alt="Zona de parrillas y quincho a pasos de la playa" loading="lazy">
+            </div>
+            <div class="service-card-body">
+              <h3 class="service-card-title">Zona de Parrillas & Quincho</h3>
+              <p class="service-card-text">
+                Espacios equipados con parrilla de ladrillo, mesas y áreas de descanso al aire libre para compartir asados familiares, en un entorno costero privilegiado a solo pasos de la playa.
+              </p>
+            </div>
+          </article>
+
+          <!-- 2. PISCINA PRIVADA (SERVICIO ADICIONAL) -->
+          <article class="service-card-item highlight-extra">
+            <div class="service-card-media">
+              <span class="service-type-badge badge-additional">Servicio Adicional</span>
+              <img src="img/piscina.jpg" alt="Piscina privada de Cabañas Brisas Quisqueñas" loading="lazy">
+            </div>
+            <div class="service-card-body">
+              <h3 class="service-card-title">Piscina Privada</h3>
+              <p class="service-card-text">
+                Exclusiva piscina para refrescarse y disfrutar de las tardes de sol en un ambiente privado y tranquilo. Disponible como <strong>servicio adicional</strong> con reserva previa.
+              </p>
+            </div>
+          </article>
+
+          <!-- 3. CONECTIVIDAD & ELECTRODOMÉSTICOS -->
+          <article class="service-card-item">
+            <div class="service-card-media">
+              <span class="service-type-badge badge-included">Servicio Incluido</span>
+              <img src="img/cabana-habitacion3.jpg" alt="Conectividad y electrodomésticos en todas las cabañas" loading="lazy">
+            </div>
+            <div class="service-card-body">
+              <h3 class="service-card-title">Conectividad & Electrodomésticos</h3>
+              <p class="service-card-text">
+                WiFi de alta velocidad y televisión por cable en todas las instalaciones. Cocinas equipadas con refrigerador, microondas, vajilla y electrodomésticos para tu total comodidad.
+              </p>
+            </div>
+          </article>
+
+          <!-- 4. ESTACIONAMIENTO PRIVADO -->
+          <article class="service-card-item">
+            <div class="service-card-media">
+              <span class="service-type-badge badge-included">Servicio Incluido</span>
+              <img src="img/hero-bg.jpg" alt="Estacionamiento privado seguro dentro del recinto" loading="lazy">
+            </div>
+            <div class="service-card-body">
+              <h3 class="service-card-title">Estacionamiento Privado</h3>
+              <p class="service-card-text">
+                Recinto cerrado y seguro con estacionamiento privado interior para la protección y tranquilidad de tu vehículo durante todo el día y la noche de tu estadía.
+              </p>
+            </div>
+          </article>
+
+          <!-- 5. TINAJA CALIENTE A LEÑA (SERVICIO ADICIONAL) -->
+          <article class="service-card-item highlight-extra">
+            <div class="service-card-media">
+              <span class="service-type-badge badge-additional">Servicio Adicional</span>
+              <img src="img/tinaja.jpg" alt="Tinaja caliente a leña bajo las estrellas" loading="lazy">
+            </div>
+            <div class="service-card-body">
+              <h3 class="service-card-title">Tinaja Caliente a Leña</h3>
+              <p class="service-card-text">
+                Tradicional tinaja de madera caliente temperada a leña bajo las estrellas. Una experiencia de relajación total e intimidad, disponible como <strong>servicio adicional</strong> previa reserva.
+              </p>
+            </div>
+          </article>
+
+        </div>
+
+        <!-- Flecha Siguiente -->
+        <button class="carousel-nav-btn next" id="servNextBtn" aria-label="Ver servicio siguiente">
+          &#10095;
+        </button>
+      </div>
+
+      <!-- Indicadores de posición (Dots) -->
+      <div class="carousel-dots-wrap" id="servDotsWrap"></div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       GALERÍA FOTOGRÁFICA
+       ========================================================================== -->
+  <section class="gallery-section" id="galeria">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Galería de Imágenes</span>
+        <h2>Postales de Brisas Quisqueñas</h2>
+        <div class="divider"></div>
+        <p class="section-subtitle">
+          Una muestra visual de los espacios que te esperan en tus próximas vacaciones.
+        </p>
+      </div>
+
+      <div class="gallery-grid">
+        <div class="gallery-item span-2">
+          <img src="img/hero-bg.jpg" alt="Vista exterior y mar" loading="lazy">
+          <div class="gallery-overlay">
+            <span class="gallery-caption">Jardines y Panorámica al Océano</span>
+          </div>
+        </div>
+
+        <div class="gallery-item">
+          <img src="img/piscina.jpg" alt="Piscina del complejo" loading="lazy">
+          <div class="gallery-overlay">
+            <span class="gallery-caption">Piscina Privada</span>
+          </div>
+        </div>
+
+        <div class="gallery-item">
+          <img src="img/tinaja.jpg" alt="Tinaja caliente de madera" loading="lazy">
+          <div class="gallery-overlay">
+            <span class="gallery-caption">Tinaja Caliente Artesanal</span>
+          </div>
+        </div>
+
+        <div class="gallery-item">
+          <img src="img/cabana-habitacion2.jpg" alt="Habitación matrimonio" loading="lazy">
+          <div class="gallery-overlay">
+            <span class="gallery-caption">Dormitorio Cabaña 1</span>
+          </div>
+        </div>
+
+        <div class="gallery-item">
+          <img src="img/cabana-habitacion3.jpg" alt="Habitación familiar con literas" loading="lazy">
+          <div class="gallery-overlay">
+            <span class="gallery-caption">Dormitorio Familiar</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       SECCIÓN DE CONTACTO Y RESERVAS
+       ========================================================================== -->
+  <section class="contact-section" id="contacto">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Arriendos y Consultas</span>
+        <h2>Contáctanos y Asegura Tu Cabaña</h2>
+        <div class="divider"></div>
+        <p class="section-subtitle">
+          Escríbenos directamente o completa el formulario. Respondemos rápidamente con tarifas y disponibilidad.
+        </p>
+      </div>
+
+      <div class="contact-layout">
+        <!-- Columna de Información -->
+        <div class="contact-info-col">
+          <h3>Hablemos de tus próximas vacaciones</h3>
+          <p class="contact-intro-text">
+            Si buscas una fecha especial, fin de semana largo o temporada de verano, contáctanos
+            para coordinar tu reserva con atención directa de sus dueños.
+          </p>
+
+          <div class="contact-cards-list">
+            <!-- Dirección -->
+            <div class="contact-mini-card">
+              <span class="contact-mini-icon">📍</span>
+              <div class="contact-mini-details">
+                <h4>Ubicación</h4>
+                <p>
+                  <a href="https://maps.google.com/?q=Av.+Francia+0149,+El+Quisco,+Valpara%C3%ADso,+Chile" target="_blank" rel="noopener" style="color: inherit; text-decoration: none;">
+                    <strong>Av. Francia 0149</strong><br>
+                    <span>2701648 San Antonio, El Quisco, Valparaíso, Chile</span>
+                  </a>
+                </p>
+              </div>
+            </div>
+
+            <!-- Teléfono / WhatsApp -->
+            <div class="contact-mini-card">
+              <span class="contact-mini-icon">📱</span>
+              <div class="contact-mini-details">
+                <h4>Teléfono & WhatsApp para Agendar</h4>
+                <p><a href="https://wa.me/56962505955?text=Hola!%20Quisiera%20consultar%20por%20disponibilidad%20para%20agendar%20en%20Cabañas%20Brisas%20Quisqueñas" target="_blank" rel="noopener">+56 9 6250 5955</a></p>
+              </div>
+            </div>
+
+            <!-- Email -->
+            <div class="contact-mini-card">
+              <span class="contact-mini-icon">✉️</span>
+              <div class="contact-mini-details">
+                <h4>Correo Electrónico</h4>
+                <p><a href="mailto:riquelmeana214@gmail.com">riquelmeana214@gmail.com</a></p>
+              </div>
+            </div>
+
+            <!-- Horario -->
+            <div class="contact-mini-card">
+              <span class="contact-mini-icon">⏰</span>
+              <div class="contact-mini-details">
+                <h4>Atención de Consultas</h4>
+                <p>Lunes a Domingo: 09:00 a 21:00 hrs</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna de Formulario -->
+        <div class="booking-form-card">
+          <h3>Solicitar Cotización</h3>
+          <p class="form-subtitle">Completa los datos y te enviaremos la disponibilidad de inmediato.</p>
+
+          <form id="contactForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="nombre">Nombre y Apellido *</label>
+                <input type="text" id="nombre" name="nombre" placeholder="Ej: Marcela Gómez" required>
+              </div>
+              <div class="form-group">
+                <label for="email">Email *</label>
+                <input type="email" id="email" name="email" placeholder="correo@ejemplo.com" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="telefono">Teléfono / WhatsApp *</label>
+                <input type="tel" id="telefono" name="telefono" placeholder="+56 9 1234 5678" required>
+              </div>
+              <div class="form-group">
+                <label for="cabanaSelect">Alojamiento de Preferencia</label>
+                <select id="cabanaSelect" name="cabana">
+                  <option value="Cualquiera disponible">Cualquiera disponible</option>
+                  <option value="Casa Independiente (Hasta 10 personas)">Casa Independiente (Hasta 10 personas)</option>
+                  <option value="Cabaña 1 - Brisa Marina">Cabaña 1 (Brisa Marina)</option>
+                  <option value="Cabaña 2 - Ola Serena">Cabaña 2 (Ola Serena)</option>
+                  <option value="Cabaña 3 - Arena Dorada">Cabaña 3 (Arena Dorada)</option>
+                  <option value="Cabaña 4 - Sol Poniente">Cabaña 4 (Sol Poniente)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="fechaEntrada">Fecha de Llegada</label>
+                <input type="date" id="fechaEntrada" name="fechaEntrada">
+              </div>
+              <div class="form-group">
+                <label for="fechaSalida">Fecha de Salida</label>
+                <input type="date" id="fechaSalida" name="fechaSalida">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="mensaje">Comentarios o número de personas</label>
+              <textarea id="mensaje" name="mensaje" placeholder="¿Cuántas personas viajan? ¿Deseas agregar uso de tinaja? Cuéntanos aquí..."></textarea>
+            </div>
+
+            <button type="submit" class="btn-form-submit">
+              Enviar Solicitud de Reserva
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       MAPA DE UBICACIÓN
+       ========================================================================== -->
+  <section class="map-embed-section" id="mapa">
+    <div class="container">
+      <div class="map-wrapper-card">
+        <div class="map-header-info">
+          <div>
+            <h4>Ubicación Cabañas Brisas Quisqueñas</h4>
+            <p>
+              📍 Av. Francia 0149, 2701648 San Antonio, El Quisco, Valparaíso, Chile
+            </p>
+          </div>
+          <a href="https://maps.google.com/?q=Av.+Francia+0149,+El+Quisco,+Valpara%C3%ADso,+Chile" target="_blank" rel="noopener" class="btn-open-map">
+            Abrir en Google Maps
+          </a>
+        </div>
+        <div class="map-iframe-container">
+          <iframe 
+            src="https://maps.google.com/maps?q=Av.+Francia+0149,+El+Quisco,+Valpara%C3%ADso,+Chile&t=&z=16&ie=UTF8&iwloc=&output=embed" 
+            width="100%" 
+            height="380" 
+            style="border:0;" 
+            allowfullscreen="" 
+            loading="lazy" 
+            referrerpolicy="no-referrer-when-downgrade"
+            title="Mapa de ubicación Av. Francia 0149, El Quisco">
+          </iframe>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================================================
+       PIE DE PÁGINA (FOOTER)
+       ========================================================================== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-top-grid">
+        <div class="footer-brand-wrap">
+          <img src="img/logo.webp" alt="Logo Cabañas Brisas Quisqueñas">
+          <h4>Brisas Quisqueñas</h4>
+          <p>
+            Tu escape perfecto frente al mar en el litoral de Chile. Cuatro cabañas pensadas
+            para tu descanso, rodeadas de naturaleza, piscina y tinaja caliente.
+          </p>
+        </div>
+
+        <div class="footer-col">
+          <h5>Navegación</h5>
+          <ul>
+            <li><a href="#inicio">Inicio</a></li>
+            <li><a href="#nosotros">El Lugar</a></li>
+            <li><a href="#cabanas">Nuestras Cabañas</a></li>
+            <li><a href="#servicios">Servicios</a></li>
+            <li><a href="#galeria">Galería</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h5>Alojamientos</h5>
+          <ul>
+            <li><a href="#casa-independiente">Casa Independiente (10 pers.)</a></li>
+            <li><a href="#cabana-1">01. Brisa Marina</a></li>
+            <li><a href="#cabana-2">02. Ola Serena</a></li>
+            <li><a href="#cabana-3">03. Arena Dorada</a></li>
+            <li><a href="#cabana-4">04. Sol Poniente</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h5>Contacto</h5>
+          <ul>
+            <!-- Dirección, teléfono y correo de contacto -->
+            <li><a href="https://maps.google.com/?q=Av.+Francia+0149,+El+Quisco,+Valpara%C3%ADso,+Chile" target="_blank" rel="noopener">Av. Francia 0149, El Quisco</a></li>
+            <li><a href="https://wa.me/56962505955?text=Hola!%20Quisiera%20agendar%20en%20Cabañas%20Brisas%20Quisqueñas" target="_blank" rel="noopener">+56 9 6250 5955</a></li>
+            <li><a href="mailto:riquelmeana214@gmail.com">riquelmeana214@gmail.com</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom-bar">
+        <p>© 2026 Cabañas Brisas Quisqueñas. Todos los derechos reservados.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==========================================================================
+       BOTÓN FLOTANTE DE WHATSAPP DIRECTO (LOGO OFICIAL SVG)
+       ========================================================================== -->
+  <a href="https://wa.me/56962505955?text=Hola!%20Quisiera%20consultar%20por%20disponibilidad%20para%20agendar%20en%20Cabañas%20Brisas%20Quisqueñas"
+     class="whatsapp-float-btn"
+     target="_blank"
+     rel="noopener"
+     aria-label="Contactar directamente por WhatsApp (+56 9 6250 5955)">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" width="34" height="34" fill="#ffffff" aria-hidden="true">
+      <path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.9 184.6-186.6 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8-3.7 5.6-14.3 18-17.6 21.8-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7-1.4-2.8-12.5-30.1-17.1-41.2-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2-3.7 0-9.7 1.4-14.8 6.9-5.1 5.6-19.4 19-19.4 46.3 0 27.3 19.9 53.7 22.6 57.4 2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4-1.3-2.5-5-3.9-10.5-6.6z"/>
+    </svg>
+  </a>
+
+  <!-- ==========================================================================
+       MODAL / LIGHTBOX PARA EXPANDIR FOTOS EN GRANDE
+       ========================================================================== -->
+  <div class="lightbox-modal" id="imageModal" aria-hidden="true" role="dialog">
+    <div class="lightbox-overlay" id="lightboxOverlay"></div>
+    <div class="lightbox-content">
+      <button class="lightbox-close-btn" id="lightboxClose" aria-label="Cerrar imagen">&times;</button>
+      <img src="" alt="Vista ampliada de la cabaña" id="lightboxImage" class="lightbox-img">
+      <div class="lightbox-caption" id="lightboxCaption"></div>
+    </div>
+  </div>
+
+  <!-- Scripts JavaScript (archivo independiente y modular) -->
+  <script src="js/main.js"></script>
+</body>
+</html>
