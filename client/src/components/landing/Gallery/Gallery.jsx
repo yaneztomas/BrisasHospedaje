@@ -11,7 +11,6 @@ export function Gallery() {
     <section className="gallery-section" id="galeria">
       <div className="container">
         <SectionHeader
-          tag="Galería de Imágenes"
           title="Postales de Brisas Quisqueñas"
           subtitle="Una muestra visual de los espacios que te esperan en tus próximas vacaciones."
         />

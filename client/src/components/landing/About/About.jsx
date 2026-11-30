@@ -18,7 +18,6 @@ export function About() {
           </div>
 
           <div className="about-content">
-            <div className="section-tag">Bienvenido al Descanso</div>
             <h2>Un Entorno Natural con Vista al Océano</h2>
             <p>
               En <strong>Cabañas Brisas Quisqueñas</strong> combinamos la calidez del hogar con el

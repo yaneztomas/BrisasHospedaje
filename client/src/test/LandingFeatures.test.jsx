@@ -62,8 +62,18 @@ describe('LandingPage paridad, Google Reviews y Lightbox', () => {
     ]);
 
     expect(
-      screen.getByRole('link', { name: /Cabaña Independiente Sector Playa/i })
-    ).toHaveAttribute('href', '/reservar/cabana-sector-playa');
+      screen.queryByRole('heading', { name: /^Alojamientos$/i })
+    ).not.toBeInTheDocument();
+
+    const navHeading = screen.getByRole('heading', { name: /^Navegación$/i });
+    const navLinks = Array.from(navHeading.closest('.footer-col').querySelectorAll('a'));
+    expect(navLinks[0]).toHaveTextContent(/^Inicio$/i);
+    expect(navLinks[1]).toHaveTextContent(/^Pagar en Línea$/i);
+    expect(navLinks[1]).toHaveAttribute('href', '/reservar');
+
+    expect(screen.queryByText(/Nuestras Ubicaciones/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Bienvenido al Descanso/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Galería de Imágenes/i)).not.toBeInTheDocument();
 
     expect(await screen.findByText('4.8 / 5.0')).toBeInTheDocument();
     expect(screen.getByText(/Basado en 42 reseñas en Google/i)).toBeInTheDocument();

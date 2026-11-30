@@ -46,7 +46,6 @@ export function LocationsSection() {
     <section className={styles.section} id="cabanas">
       <div className="container">
         <SectionHeader
-          tag="Nuestras Ubicaciones"
           title="Elige la Ubicación Ideal Para Tu Estadía"
           subtitle="Contamos con dos ubicaciones en El Quisco: nuestro complejo de 4 cabañas equipadas en Av. Francia y el Sector Playa El Quisco con nuestra Casa Independiente y Cabaña Independiente."
         />

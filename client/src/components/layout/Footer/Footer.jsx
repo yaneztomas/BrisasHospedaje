@@ -1,12 +1,12 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { SITE_INFO } from '@/data/fallbackData';
-import { useLocations } from '@/hooks/useLocations';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
 import { buildWhatsAppUrl } from '@/utils/whatsapp';
 import './Footer.css';
 
 const NAV_LINKS = [
   { label: 'Inicio', hash: '#inicio' },
+  { label: 'Pagar en Línea', to: '/reservar' },
   { label: 'El Lugar', hash: '#nosotros' },
   { label: 'Ubicaciones', hash: '#cabanas' },
   { label: 'Servicios', hash: '#servicios' },
@@ -15,7 +15,6 @@ const NAV_LINKS = [
 ];
 
 export function Footer() {
-  const { accommodations } = useLocations();
   const smoothScroll = useSmoothScroll();
   const location = useLocation();
   const navigate = useNavigate();
@@ -40,9 +39,6 @@ export function Footer() {
     SITE_INFO.whatsapp
   );
 
-  const cabins = accommodations.filter((a) => a.type === 'cabin');
-  const house = accommodations.find((a) => a.type === 'house');
-
   return (
     <footer className="footer">
       <div className="container">
@@ -61,33 +57,14 @@ export function Footer() {
             <h5>Navegación</h5>
             <ul>
               {NAV_LINKS.map((item) => (
-                <li key={item.hash}>
-                  <a href={item.hash} onClick={(e) => handleHashNav(e, item.hash)}>
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-              <li>
-                <Link to="/reservar">Agendar en Línea</Link>
-              </li>
-            </ul>
-          </div>
-
-          <div className="footer-col">
-            <h5>Alojamientos</h5>
-            <ul>
-              {house && (
-                <li>
-                  <Link to={`/reservar/${house.slug}`}>Casa Independiente (10 pers.)</Link>
-                </li>
-              )}
-              {cabins.map((cabin) => (
-                <li key={cabin.slug}>
-                  <Link to={`/reservar/${cabin.slug}`}>
-                    {cabin.slug === 'cabana-sector-playa'
-                      ? cabin.name
-                      : cabin.name.replace(/^Cabaña\s+/i, '')}
-                  </Link>
+                <li key={item.to || item.hash}>
+                  {item.to ? (
+                    <Link to={item.to}>{item.label}</Link>
+                  ) : (
+                    <a href={item.hash} onClick={(e) => handleHashNav(e, item.hash)}>
+                      {item.label}
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>
