@@ -45,23 +45,29 @@ export function BookingReceipt({ booking, payment, emails = [], accessToken }) {
   const statusText = STATUS_LABELS[booking.status] || booking.status;
 
   return (
-    <div>
+    <div className={styles.receiptDocument}>
+      <div className={styles.printBrandHeader}>
+        <div className={styles.printBrandLeft}>
+          <img src="/img/logo.webp" alt={SITE_INFO.name} className={styles.printBrandLogo} />
+          <div>
+            <strong className={styles.printBrandTitle}>{SITE_INFO.name}</strong>
+            <span className={styles.printBrandSubtitle}>{SITE_INFO.brandSubtitle}</span>
+          </div>
+        </div>
+        <div className={styles.printBrandMeta}>
+          <div>{SITE_INFO.shortAddress}</div>
+          <div>
+            {SITE_INFO.phone} · {SITE_INFO.email}
+          </div>
+        </div>
+      </div>
+
       <div className={styles.confirmBanner}>
         <div>
-          <span
-            style={{
-              display: 'inline-block',
-              fontSize: '0.78rem',
-              textTransform: 'uppercase',
-              letterSpacing: '1.2px',
-              fontWeight: 700,
-              opacity: 0.9,
-              marginBottom: 4,
-            }}
-          >
+          <span className={styles.confirmStatusLabel}>
             Estado de la Reserva: {statusText}
           </span>
-          <h2 style={{ color: '#ffffff', fontSize: '1.65rem', margin: 0 }}>
+          <h2 className={styles.confirmTitle}>
             Comprobante Consolidado de Reserva
           </h2>
         </div>
@@ -221,7 +227,7 @@ export function BookingReceipt({ booking, payment, emails = [], accessToken }) {
             </p>
           )}
           {booking?.code && (
-            <div style={{ marginTop: 12, fontSize: '0.84rem' }}>
+            <div className="no-print" style={{ marginTop: 12, fontSize: '0.84rem' }}>
               Enlace directo de seguimiento:{' '}
               <Link
                 to={`/reserva/${booking.code}`}
@@ -232,6 +238,13 @@ export function BookingReceipt({ booking, payment, emails = [], accessToken }) {
             </div>
           )}
         </div>
+      </div>
+
+      <div className={styles.printFooterNote}>
+        Check-in: {stayInfo.checkInTime || SITE_INFO.checkInTime} hrs · Check-out:{' '}
+        {stayInfo.checkOutTime || SITE_INFO.checkOutTime} hrs · Dirección:{' '}
+        {booking.accommodation?.locationAddress || stayInfo.address || SITE_INFO.address} ·
+        WhatsApp: {SITE_INFO.phone}
       </div>
     </div>
   );

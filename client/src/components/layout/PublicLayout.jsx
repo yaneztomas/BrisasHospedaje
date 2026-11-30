@@ -14,7 +14,9 @@ export function PublicLayout() {
         <Outlet />
       </main>
       <Footer />
-      <WhatsAppButton />
+      <div className="no-print">
+        <WhatsAppButton />
+      </div>
       <Lightbox />
     </>
   );

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { BookingReceipt } from '@/components/booking/BookingReceipt';
-import { ConditionsSection } from '@/components/booking/ConditionsSection';
 import wizardStyles from '@/components/booking/BookingWizard.module.css';
 import { isTrustedFlowRedirectUrl } from '@/utils/flowUrl';
 import styles from './Pages.module.css';
@@ -92,7 +91,7 @@ export function BookingStatusPage() {
   return (
     <section className={styles.pageSection}>
       <div className="container">
-        <div className={styles.pageTopHeader}>
+        <div className={`${styles.pageTopHeader} no-print`}>
           <div>
             <span className={styles.pageTag}>Consulta de Reserva</span>
             <h1 className={styles.pageTitle}>Estado de Reserva {code}</h1>
@@ -118,7 +117,9 @@ export function BookingStatusPage() {
             <>
               {canRetryPayment && (
                 <div
-                  className={lastPaymentRejected ? wizardStyles.alertError : wizardStyles.alertInfo}
+                  className={`${
+                    lastPaymentRejected ? wizardStyles.alertError : wizardStyles.alertInfo
+                  } no-print`}
                   role="status"
                   style={{
                     display: 'flex',
@@ -157,8 +158,10 @@ export function BookingStatusPage() {
                 </div>
               )}
               <BookingReceipt booking={booking} emails={booking.emails || []} />
-              <ConditionsSection showTitle />
-              <div className={wizardStyles.actionsRow} style={{ justifyContent: 'flex-end' }}>
+              <div
+                className={`${wizardStyles.actionsRow} no-print`}
+                style={{ justifyContent: 'flex-end' }}
+              >
                 <button
                   type="button"
                   className={wizardStyles.btnSecondary}

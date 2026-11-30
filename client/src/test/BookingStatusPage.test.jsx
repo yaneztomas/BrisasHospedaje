@@ -78,6 +78,7 @@ describe('BookingStatusPage (sesión segura por cookie y URL relativa)', () => {
       name: new RegExp(`Ver estado de reserva ${created.booking.code}`, 'i'),
     });
     expect(followLink.getAttribute('href')).toBe(`/reserva/${created.booking.code}`);
+    expect(screen.queryByText(/Condiciones y Prohibiciones/i)).not.toBeInTheDocument();
   });
 
   it('bloquea acceso directo sin sesión válida y no expone comprobante', async () => {

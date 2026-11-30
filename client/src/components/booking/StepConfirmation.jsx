@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookingReceipt } from './BookingReceipt';
 import { ConditionsModal } from './ConditionsModal';
-import { ConditionsSection } from './ConditionsSection';
 import styles from './BookingWizard.module.css';
 
 export function StepConfirmation({ confirmationData }) {
@@ -26,9 +25,7 @@ export function StepConfirmation({ confirmationData }) {
         accessToken={confirmationData.accessToken}
       />
 
-      <ConditionsSection showTitle />
-
-      <div className={styles.actionsRow}>
+      <div className={`${styles.actionsRow} no-print`}>
         <button
           type="button"
           className={styles.btnSecondary}

@@ -51,3 +51,35 @@ h1, h2, h3, h4, .serif-font {
   font-weight: 700;
   line-height: 1.25;
 }
+
+@page {
+  size: auto;
+  margin: 10mm;
+}
+
+@media print {
+  .no-print,
+  #navbar,
+  .navbar,
+  footer,
+  .whatsapp-float-btn,
+  [role="dialog"] {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 13px !important;
+    line-height: 1.4 !important;
+    overflow: visible !important;
+  }
+
+  .container {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}

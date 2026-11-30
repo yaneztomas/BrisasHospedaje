@@ -97,3 +97,20 @@
     padding: 20px 16px;
   }
 }
+
+@media print {
+  .pageSection {
+    padding: 0 !important;
+    min-height: auto !important;
+    background: #ffffff !important;
+  }
+
+  .statusCardWrapper {
+    max-width: 100% !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+}
