@@ -523,7 +523,7 @@ export async function createBooking(payload, { idempotencyKey = null, deps = {} 
   };
 }
 
-export async function getBookingByCodeAndToken(code, rawToken) {
+export async function verifyBookingAccessToken(code, rawToken) {
   if (!rawToken || typeof rawToken !== 'string') {
     throw notFound('Reserva no encontrada.');
   }
@@ -532,6 +532,12 @@ export async function getBookingByCodeAndToken(code, rawToken) {
   if (!bookingRow || !safeEqualHex(sha256(rawToken), bookingRow.access_token_hash)) {
     throw notFound('Reserva no encontrada.');
   }
+
+  return bookingRow;
+}
+
+export async function getBookingByCodeAndToken(code, rawToken) {
+  const bookingRow = await verifyBookingAccessToken(code, rawToken);
 
   const [relations, settings] = await Promise.all([
     findBookingWithRelationsById(bookingRow.id),
@@ -546,14 +552,7 @@ export async function getBookingByCodeAndToken(code, rawToken) {
 }
 
 export async function retryBookingPayment(code, rawToken) {
-  if (!rawToken || typeof rawToken !== 'string') {
-    throw notFound('Reserva no encontrada.');
-  }
-
-  const initialRow = await findBookingRowByCode(code);
-  if (!initialRow || !safeEqualHex(sha256(rawToken), initialRow.access_token_hash)) {
-    throw notFound('Reserva no encontrada.');
-  }
+  const initialRow = await verifyBookingAccessToken(code, rawToken);
 
   const txResult = await withTransaction(async (client) => {
     const { rows: accRows } = await client.query(

@@ -63,6 +63,13 @@ async function withFallback(remoteFn, localFn) {
   }
 }
 
+async function withTransactionalFallback(remoteFn, localFn) {
+  if (config.useMocks || config.isTestMode) {
+    return localFn();
+  }
+  return remoteFn();
+}
+
 async function withChatFallback(remoteFn, localFn) {
   if (config.useMocks) {
     return localFn();
@@ -147,7 +154,7 @@ export const api = {
 
   createBooking(payload, idempotencyKey) {
     const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {};
-    return withFallback(
+    return withTransactionalFallback(
       () =>
         fetchJson('/bookings', {
           method: 'POST',
@@ -158,9 +165,20 @@ export const api = {
     );
   },
 
+  establishBookingSession(code, token) {
+    return withTransactionalFallback(
+      () =>
+        fetchJson(`/bookings/${encodeURIComponent(code)}/session`, {
+          method: 'POST',
+          body: JSON.stringify({ token }),
+        }),
+      () => mockApi.establishBookingSession(code, token)
+    );
+  },
+
   retryBookingPayment(code, accessToken) {
     const headers = accessToken ? { 'X-Booking-Token': accessToken } : {};
-    return withFallback(
+    return withTransactionalFallback(
       () =>
         fetchJson(`/bookings/${encodeURIComponent(code)}/pay`, {
           method: 'POST',
@@ -171,7 +189,7 @@ export const api = {
   },
 
   simulateFlowPayment(payload) {
-    return withFallback(
+    return withTransactionalFallback(
       () =>
         fetchJson('/payments/flow/simulate', {
           method: 'POST',
@@ -183,9 +201,8 @@ export const api = {
 
   getBooking(code, accessToken) {
     const headers = accessToken ? { 'X-Booking-Token': accessToken } : {};
-    const qs = accessToken ? `?t=${encodeURIComponent(accessToken)}` : '';
-    return withFallback(
-      () => fetchJson(`/bookings/${encodeURIComponent(code)}${qs}`, { headers }),
+    return withTransactionalFallback(
+      () => fetchJson(`/bookings/${encodeURIComponent(code)}`, { headers }),
       () => mockApi.getBooking(code, accessToken)
     );
   },

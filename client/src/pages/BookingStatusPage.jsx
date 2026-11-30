@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { BookingReceipt } from '@/components/booking/BookingReceipt';
 import { ConditionsSection } from '@/components/booking/ConditionsSection';
@@ -9,6 +9,7 @@ import styles from './Pages.module.css';
 export function BookingStatusPage() {
   const { code } = useParams();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -20,22 +21,21 @@ export function BookingStatusPage() {
     setLoading(true);
     setError('');
 
-    let token = queryToken;
-    if (!token && code) {
-      try {
-        const stored = sessionStorage.getItem(`brisas_booking_${code}`);
-        if (stored) {
-          token = JSON.parse(stored)?.accessToken || '';
-        }
-      } catch {
+    async function loadStatus() {
+      if (queryToken) {
+        await api.establishBookingSession(code, queryToken);
+        if (!active) return;
+        navigate(`/reserva/${encodeURIComponent(code)}`, { replace: true });
+        return;
+      }
+
+      const res = await api.getBooking(code);
+      if (active) {
+        setBooking(res);
       }
     }
 
-    api
-      .getBooking(code, token)
-      .then((res) => {
-        if (active) setBooking(res);
-      })
+    loadStatus()
       .catch((err) => {
         if (active) {
           setError(
@@ -45,13 +45,15 @@ export function BookingStatusPage() {
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       });
 
     return () => {
       active = false;
     };
-  }, [code, queryToken]);
+  }, [code, queryToken, navigate]);
 
   return (
     <section className={styles.pageSection}>
@@ -80,11 +82,7 @@ export function BookingStatusPage() {
             </div>
           ) : booking ? (
             <>
-              <BookingReceipt
-                booking={booking}
-                emails={booking.emails || []}
-                accessToken={queryToken}
-              />
+              <BookingReceipt booking={booking} emails={booking.emails || []} />
               <ConditionsSection showTitle />
               <div className={wizardStyles.actionsRow} style={{ justifyContent: 'flex-end' }}>
                 <button

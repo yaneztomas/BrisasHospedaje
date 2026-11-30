@@ -310,19 +310,11 @@ export function BookingWizard({ initialSlug }) {
       return { rejected: true, message: simRes.message };
     }
 
-    try {
-      sessionStorage.setItem(
-        `brisas_booking_${simRes.booking.code}`,
-        JSON.stringify({ code: simRes.booking.code, accessToken: activeBooking.accessToken })
-      );
-    } catch {
-    }
-
     setConfirmationData({
       booking: simRes.booking,
       payment: simRes.payment,
       emails: simRes.emails || [],
-      accessToken: activeBooking.accessToken,
+      accessToken: simRes.accessToken || activeBooking.accessToken,
     });
     setStep(4);
     return { paid: true };

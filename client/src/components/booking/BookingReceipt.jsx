@@ -212,11 +212,11 @@ export function BookingReceipt({ booking, payment, emails = [], accessToken }) {
               );
             })}
           </div>
-          {accessToken && (
+          {booking?.code && (
             <div style={{ marginTop: 12, fontSize: '0.84rem' }}>
               Enlace directo de seguimiento:{' '}
               <Link
-                to={`/reserva/${booking.code}?t=${encodeURIComponent(accessToken)}`}
+                to={`/reserva/${booking.code}`}
                 style={{ color: 'var(--ocean-mid)', fontWeight: 700, textDecoration: 'underline' }}
               >
                 Ver estado de reserva {booking.code}

@@ -26,6 +26,12 @@ export const bookingsLimiter = createLimiter(
   'Demasiados intentos de reserva desde tu IP. Intenta nuevamente en unos minutos.'
 );
 
+export const bookingAccessLimiter = createLimiter(
+  10 * 60 * 1000,
+  30,
+  'Demasiadas consultas de reserva desde tu IP. Intenta nuevamente en unos minutos.'
+);
+
 export const quoteAvailabilityLimiter = createLimiter(
   60 * 1000,
   120,

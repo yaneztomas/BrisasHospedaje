@@ -53,6 +53,7 @@ function writePersistedBookings(bookings) {
 let memoryBookings = readPersistedBookings();
 let memoryChatSessions = readPersistedChatSessions();
 const idempotencyStore = new Map();
+const authorizedBookingSessions = new Map();
 
 function readPersistedChatSessions() {
   try {
@@ -92,6 +93,7 @@ export function resetMockStore() {
   memoryBookings = [];
   memoryChatSessions = {};
   idempotencyStore.clear();
+  authorizedBookingSessions.clear();
   try {
     if (typeof sessionStorage !== 'undefined') {
       sessionStorage.removeItem(STORAGE_KEY);
@@ -474,6 +476,7 @@ export const mockApi = {
     };
 
     saveBookings([...bookings, record]);
+    authorizedBookingSessions.set(record.code, accessToken);
 
     const response = {
       booking: {
@@ -497,7 +500,7 @@ export const mockApi = {
       payment: {
         provider: 'flow',
         flowToken,
-        redirectUrl: `/pago/retorno?code=${record.code}&result=paid`,
+        redirectUrl: `/reserva/${record.code}`,
       },
     };
 
@@ -508,10 +511,21 @@ export const mockApi = {
     return response;
   },
 
+  async establishBookingSession(code, token) {
+    const bookings = syncBookingsFromStorage();
+    const record = bookings.find((b) => b.code === code);
+    if (!record || !token || record.accessToken !== token) {
+      throw new ApiError(404, 'NOT_FOUND', 'Reserva no encontrada.');
+    }
+    authorizedBookingSessions.set(code, token);
+    return { ok: true, code };
+  },
+
   async retryBookingPayment(code, accessToken) {
     const bookings = syncBookingsFromStorage();
     const idx = bookings.findIndex((b) => b.code === code);
-    if (idx === -1 || (accessToken && bookings[idx].accessToken !== accessToken)) {
+    const effectiveToken = accessToken || authorizedBookingSessions.get(code) || '';
+    if (idx === -1 || !effectiveToken || bookings[idx].accessToken !== effectiveToken) {
       throw new ApiError(404, 'NOT_FOUND', 'Reserva no encontrada.');
     }
 
@@ -546,7 +560,7 @@ export const mockApi = {
       payment: {
         provider: 'flow',
         flowToken,
-        redirectUrl: `/pago/retorno?code=${code}&result=paid`,
+        redirectUrl: `/reserva/${code}`,
       },
       expiresAt,
     };
@@ -633,6 +647,8 @@ export const mockApi = {
       saveBookings(nextList);
     }
 
+    authorizedBookingSessions.set(record.code, record.accessToken);
+
     return {
       result: 'paid',
       booking: formatBookingOutput(record),
@@ -644,11 +660,9 @@ export const mockApi = {
   async getBooking(code, accessToken) {
     const bookings = syncBookingsFromStorage();
     const record = bookings.find((b) => b.code === code);
-    if (!record) {
+    const effectiveToken = accessToken || authorizedBookingSessions.get(code) || '';
+    if (!record || !effectiveToken || record.accessToken !== effectiveToken) {
       throw new ApiError(404, 'NOT_FOUND', 'Reserva no encontrada.');
-    }
-    if (accessToken && record.accessToken !== accessToken) {
-      throw new ApiError(404, 'NOT_FOUND', 'Token de acceso inválido para esta reserva.');
     }
     return formatBookingOutput(record);
   },

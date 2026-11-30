@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { query as defaultQuery } from '../../db/pool.js';
+import { setBookingSessionCookie } from '../../lib/bookingCookie.js';
 import { formatCLP } from '../../lib/money.js';
 import { asyncHandler } from '../../middleware/asyncHandler.js';
 import { webhookLimiter } from '../../middleware/rateLimits.js';
@@ -10,25 +11,39 @@ import { escapeHtml } from '../emails/templates/layout.js';
 import { hydrateMockPayment, setMockOutcome } from './flow.mock.js';
 import { processFlowToken, simulateFlowPayment } from './payments.service.js';
 
-const simulateBodySchema = z.object({
-  flowToken: z.string().trim().min(1),
-  outcome: z.enum(['paid', 'rejected']),
-  methodDetail: z.string().trim().max(120).optional(),
-});
+const simulateBodySchema = z
+  .object({
+    flowToken: z.string().trim().min(1),
+    outcome: z.enum(['paid', 'rejected']),
+    methodDetail: z.string().trim().max(120).optional(),
+  })
+  .strict();
 
-const decisionBodySchema = z.object({
-  token: z.string().trim().min(1),
-  outcome: z.enum(['paid', 'rejected', 'cancelled']),
-  methodDetail: z.string().trim().max(120).optional(),
-});
+const decisionBodySchema = z
+  .object({
+    token: z.string().trim().min(1),
+    outcome: z.enum(['paid', 'rejected', 'cancelled']),
+    methodDetail: z.string().trim().max(120).optional(),
+  })
+  .strict();
 
-function buildReturnRedirectUrl(outcome) {
+export function buildReturnRedirectUrl(outcome) {
   const code = outcome?.booking?.code || '';
-  const result = outcome?.result || 'error';
-  const params = new URLSearchParams();
-  if (code) params.set('code', code);
-  params.set('result', result);
-  return `${env.CLIENT_PUBLIC_URL}/pago/retorno?${params.toString()}`;
+  if (code) {
+    return `/reserva/${encodeURIComponent(code)}`;
+  }
+  return '/reservar';
+}
+
+function applyBookingCookieFromOutcome(req, res, outcome) {
+  res.set('Cache-Control', 'no-store, private');
+  res.set('Vary', 'Cookie');
+  if (outcome?.booking?.code && outcome?.accessToken) {
+    setBookingSessionCookie(req, res, {
+      code: outcome.booking.code,
+      accessToken: outcome.accessToken,
+    });
+  }
 }
 
 export function createPaymentsRouter() {
@@ -41,6 +56,7 @@ export function createPaymentsRouter() {
       validate({ body: simulateBodySchema }),
       asyncHandler(async (req, res) => {
         const outcome = await simulateFlowPayment(req.body);
+        applyBookingCookieFromOutcome(req, res, outcome);
         res.json({
           result: outcome.result,
           booking: outcome.booking,
@@ -75,6 +91,7 @@ export function createPaymentsRouter() {
           ? req.query.token.trim()
           : '';
     const outcome = await processFlowToken(token, 'return');
+    applyBookingCookieFromOutcome(req, res, outcome);
     res.redirect(303, buildReturnRedirectUrl(outcome));
   });
 
@@ -184,6 +201,7 @@ export function createPaymentsRouter() {
           setMockOutcome(token, outcome, methodDetail);
         }
         const processed = await processFlowToken(token, 'dev_ui');
+        applyBookingCookieFromOutcome(req, res, processed);
         res.redirect(303, buildReturnRedirectUrl(processed));
       })
     );
