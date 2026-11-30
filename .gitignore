@@ -4,6 +4,7 @@ client/dist/
 server/dist/
 
 .vercel/
+.neon
 .env
 .env.local
 server/.env
@@ -17,3 +18,4 @@ client/.env.local
 npm-debug.log*
 .DS_Store
 Thumbs.db
+

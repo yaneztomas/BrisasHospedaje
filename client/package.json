@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "description": "Frontend React + Vite para Cabañas Brisas Quisqueñas",
   "scripts": {
     "dev": "vite",
