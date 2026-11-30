@@ -1,16 +1,26 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { closePool, getPool } from '../src/db/pool.js';
+import { closePool, getDirectPool } from '../src/db/pool.js';
+import { invalidateCache } from '../src/lib/cache.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.resolve(__dirname, '../migrations');
+const MIGRATION_LOCK_KEY = 74829103;
 
-export async function runMigrations({ migrationsDir = MIGRATIONS_DIR, logger = console } = {}) {
-  const pool = getPool();
-  const client = await pool.connect();
+export async function runMigrations({
+  migrationsDir = MIGRATIONS_DIR,
+  logger = console,
+  pool = null,
+} = {}) {
+  const targetPool = pool || getDirectPool();
+  const client = await targetPool.connect();
+  let lockAcquired = false;
 
   try {
+    await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_KEY]);
+    lockAcquired = true;
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         filename TEXT PRIMARY KEY,
@@ -54,8 +64,15 @@ export async function runMigrations({ migrationsDir = MIGRATIONS_DIR, logger = c
       }
     }
 
+    if (applied.length > 0) {
+      invalidateCache();
+    }
+
     return { applied, skipped };
   } finally {
+    if (lockAcquired) {
+      await client.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK_KEY]).catch(() => {});
+    }
     client.release();
   }
 }

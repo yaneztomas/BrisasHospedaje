@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { closePool, getPool } from '../src/db/pool.js';
+import { closePool, getDirectPool } from '../src/db/pool.js';
 import { runMigrations } from './migrate.js';
 import { runSeed } from './seed.js';
 
@@ -7,7 +7,7 @@ const MAX_RETRIES = 15;
 const RETRY_DELAY_MS = 2000;
 
 async function waitForDatabase() {
-  const pool = getPool();
+  const pool = getDirectPool();
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt += 1) {
     try {
       await pool.query('SELECT 1');

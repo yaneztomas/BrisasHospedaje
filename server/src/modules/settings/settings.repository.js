@@ -1,5 +1,6 @@
 import { env } from '../../config/env.js';
 import { query } from '../../db/pool.js';
+import { getOrSet } from '../../lib/cache.js';
 
 export const DEFAULT_SETTINGS = {
   'payment.mode': 'customer_choice',
@@ -46,32 +47,41 @@ export async function getRawSettingsMap(dbClient = null) {
 }
 
 export async function getBusinessSettings(dbClient = null) {
-  const raw = await getRawSettingsMap(dbClient);
-  const ownerEmails = Array.isArray(raw['notify.owner_emails'])
-    ? raw['notify.owner_emails'].filter(Boolean)
-    : [env.OWNER_NOTIFICATION_EMAIL];
+  const load = async (executor) => {
+    const raw = await getRawSettingsMap(executor);
+    const ownerEmails = Array.isArray(raw['notify.owner_emails'])
+      ? raw['notify.owner_emails'].filter(Boolean)
+      : [env.OWNER_NOTIFICATION_EMAIL];
 
-  return {
-    paymentMode: String(raw['payment.mode'] || 'customer_choice'),
-    depositPercent: Number(raw['payment.deposit_percent'] ?? 50),
-    holdMinutes: Number(raw['booking.hold_minutes'] ?? 30),
-    reminderMinutesBefore: Number(raw['booking.reminder_minutes_before'] ?? 15),
-    minLeadDays: Number(raw['booking.min_lead_days'] ?? 0),
-    maxAdvanceDays: Number(raw['booking.max_advance_days'] ?? 365),
-    checkInTime: String(raw['stay.check_in_time'] || '15:00'),
-    checkOutTime: String(raw['stay.check_out_time'] || '12:00'),
-    cancellationText: String(raw['policy.cancellation_text'] || DEFAULT_SETTINGS['policy.cancellation_text']),
-    conditions: Array.isArray(raw['policy.conditions'])
-      ? raw['policy.conditions']
-      : DEFAULT_SETTINGS['policy.conditions'],
-    prohibitions: Array.isArray(raw['policy.prohibitions'])
-      ? raw['policy.prohibitions']
-      : DEFAULT_SETTINGS['policy.prohibitions'],
-    googleRating: Number(raw['google.rating'] ?? 4.8),
-    googleReviewsCount: Number(raw['google.reviews_count'] ?? 42),
-    googleMapsReviewsUrl: String(
-      raw['google.maps_reviews_url'] || DEFAULT_SETTINGS['google.maps_reviews_url']
-    ),
-    ownerEmails: ownerEmails.length > 0 ? ownerEmails : [env.OWNER_NOTIFICATION_EMAIL],
+    return {
+      paymentMode: String(raw['payment.mode'] || 'customer_choice'),
+      depositPercent: Number(raw['payment.deposit_percent'] ?? 50),
+      holdMinutes: Number(raw['booking.hold_minutes'] ?? 30),
+      reminderMinutesBefore: Number(raw['booking.reminder_minutes_before'] ?? 15),
+      minLeadDays: Number(raw['booking.min_lead_days'] ?? 0),
+      maxAdvanceDays: Number(raw['booking.max_advance_days'] ?? 365),
+      checkInTime: String(raw['stay.check_in_time'] || '15:00'),
+      checkOutTime: String(raw['stay.check_out_time'] || '12:00'),
+      cancellationText: String(
+        raw['policy.cancellation_text'] || DEFAULT_SETTINGS['policy.cancellation_text']
+      ),
+      conditions: Array.isArray(raw['policy.conditions'])
+        ? raw['policy.conditions']
+        : DEFAULT_SETTINGS['policy.conditions'],
+      prohibitions: Array.isArray(raw['policy.prohibitions'])
+        ? raw['policy.prohibitions']
+        : DEFAULT_SETTINGS['policy.prohibitions'],
+      googleRating: Number(raw['google.rating'] ?? 4.8),
+      googleReviewsCount: Number(raw['google.reviews_count'] ?? 42),
+      googleMapsReviewsUrl: String(
+        raw['google.maps_reviews_url'] || DEFAULT_SETTINGS['google.maps_reviews_url']
+      ),
+      ownerEmails: ownerEmails.length > 0 ? ownerEmails : [env.OWNER_NOTIFICATION_EMAIL],
+    };
   };
+
+  if (dbClient) {
+    return load(dbClient);
+  }
+  return getOrSet('settings:business', env.CATALOG_CACHE_TTL_MS, () => load(null));
 }

@@ -24,6 +24,7 @@ export function createAvailabilityRouter() {
     }),
     asyncHandler(async (req, res) => {
       const result = await getAccommodationAvailability(req.params.slug, req.query);
+      res.set('Cache-Control', 'no-store');
       res.json(result);
     })
   );
@@ -34,6 +35,7 @@ export function createAvailabilityRouter() {
     validate({ query: globalAvailabilityQuerySchema }),
     asyncHandler(async (req, res) => {
       const result = await searchGlobalAvailability(req.query);
+      res.set('Cache-Control', 'no-store');
       res.json(result);
     })
   );

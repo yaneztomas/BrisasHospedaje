@@ -134,6 +134,7 @@ export async function insertSupportTicket(
       customer_name, customer_phone, customer_email, description
     )
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    ON CONFLICT (ticket_code) DO NOTHING
     RETURNING *
     `,
     [
@@ -148,5 +149,5 @@ export async function insertSupportTicket(
       description,
     ]
   );
-  return mapSupportTicketRow(rows[0]);
+  return rows[0] ? mapSupportTicketRow(rows[0]) : null;
 }

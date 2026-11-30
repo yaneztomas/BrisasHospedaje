@@ -10,7 +10,7 @@ dotenv.config({ path: path.join(serverRoot, '.env') });
 
 const boolFromEnv = (defaultValue) =>
   z.preprocess((val) => {
-    if (val === undefined || val === '') return defaultValue;
+    if (val === undefined || val === null || val === '') return defaultValue;
     if (typeof val === 'boolean') return val;
     const normalized = String(val).trim().toLowerCase();
     if (['true', '1', 'yes', 'si'].includes(normalized)) return true;
@@ -20,27 +20,73 @@ const boolFromEnv = (defaultValue) =>
 
 const emptyToUndefined = (val) => (val === '' || val === null ? undefined : val);
 
+export function isNeonUrl(url) {
+  return /neon\.tech/i.test(String(url || ''));
+}
+
+function shouldEnableSslByUrl(databaseUrl) {
+  return /neon\.tech|sslmode=(require|verify-ca|verify-full)/i.test(String(databaseUrl || ''));
+}
+
 export function parseEnv(rawEnv = process.env) {
   const nodeEnv = rawEnv.NODE_ENV || 'development';
   const isProd = nodeEnv === 'production';
   const isTest = nodeEnv === 'test';
+  const isVercel = Boolean(rawEnv.VERCEL);
+
+  const primaryDatabaseUrl =
+    emptyToUndefined(rawEnv.DATABASE_URL) ||
+    emptyToUndefined(rawEnv.POSTGRES_URL) ||
+    'postgres://brisas:brisas@localhost:5432/brisas';
+
+  const unpooledDatabaseUrl =
+    emptyToUndefined(rawEnv.DATABASE_URL_UNPOOLED) ||
+    emptyToUndefined(rawEnv.POSTGRES_URL_NON_POOLING) ||
+    emptyToUndefined(rawEnv.DIRECT_URL);
+
+  const isNeon = isNeonUrl(primaryDatabaseUrl) || isNeonUrl(unpooledDatabaseUrl);
+  const sslDefault = shouldEnableSslByUrl(primaryDatabaseUrl);
+  const defaultPoolMax = isProd || isNeon || isVercel ? 5 : 10;
+  const defaultCacheTtlMs = isTest ? 0 : 300_000;
 
   const schema = z
     .object({
       NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-      PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+      PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(4000)),
       TZ: z.string().min(1).default('America/Santiago'),
       LOG_LEVEL: z
         .enum(['fatal', 'error', 'warn', 'info', 'debug', 'silent'])
         .default(isTest ? 'silent' : 'info'),
 
-      DATABASE_URL: z
-        .string()
-        .min(1)
-        .default('postgres://brisas:brisas@localhost:5432/brisas'),
+      DATABASE_URL: z.string().min(1).default(primaryDatabaseUrl),
+      DATABASE_URL_UNPOOLED: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
       DATABASE_URL_TEST: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
-      DATABASE_SSL: boolFromEnv(false),
-      DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+      DATABASE_SSL: boolFromEnv(sslDefault),
+      DATABASE_POOL_MAX: z.preprocess(
+        emptyToUndefined,
+        z.coerce.number().int().min(1).max(50).default(defaultPoolMax)
+      ),
+      DATABASE_POOL_IDLE_MS: z.preprocess(
+        emptyToUndefined,
+        z.coerce.number().int().min(1000).max(120000).default(10000)
+      ),
+      DATABASE_CONNECT_TIMEOUT_MS: z.preprocess(
+        emptyToUndefined,
+        z.coerce.number().int().min(1000).max(60000).default(15000)
+      ),
+      DATABASE_LOCK_TIMEOUT_MS: z.preprocess(
+        emptyToUndefined,
+        z.coerce.number().int().min(500).max(30000).default(5000)
+      ),
+      DATABASE_STATEMENT_TIMEOUT_MS: z.preprocess(
+        emptyToUndefined,
+        z.coerce.number().int().min(1000).max(60000).default(15000)
+      ),
+      HEALTHCHECK_DB_PING: boolFromEnv(!isNeon),
+      CATALOG_CACHE_TTL_MS: z.preprocess(
+        emptyToUndefined,
+        z.coerce.number().int().min(0).max(3600000).default(defaultCacheTtlMs)
+      ),
 
       CLIENT_PUBLIC_URL: z.string().url().default('http://localhost:5173'),
       API_PUBLIC_URL: z.string().url().default('http://localhost:4000'),
@@ -50,11 +96,11 @@ export function parseEnv(rawEnv = process.env) {
       FLOW_API_KEY: z.string().min(1).default('demo-key'),
       FLOW_SECRET_KEY: z.string().min(8).default('demo-secret-key-min-16'),
       FLOW_MOCK: boolFromEnv(!isProd),
-      FLOW_PAYMENT_METHOD: z.coerce.number().int().min(1).default(9),
+      FLOW_PAYMENT_METHOD: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).default(9)),
 
       SMTP_MODE: z.enum(['smtp', 'json']).default(isTest ? 'json' : 'smtp'),
       SMTP_HOST: z.string().min(1).default('localhost'),
-      SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+      SMTP_PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(1025)),
       SMTP_SECURE: boolFromEnv(false),
       SMTP_USER: z.string().default(''),
       SMTP_PASS: z.string().default(''),
@@ -91,6 +137,8 @@ export function parseEnv(rawEnv = process.env) {
   const result = schema.safeParse({
     ...rawEnv,
     NODE_ENV: nodeEnv,
+    DATABASE_URL: primaryDatabaseUrl,
+    DATABASE_URL_UNPOOLED: unpooledDatabaseUrl,
   });
 
   if (!result.success) {
@@ -107,6 +155,8 @@ export function parseEnv(rawEnv = process.env) {
 
   return {
     ...parsed,
+    IS_NEON: isNeon,
+    IS_VERCEL: isVercel,
     CLIENT_PUBLIC_URL: parsed.CLIENT_PUBLIC_URL.replace(/\/+$/, ''),
     API_PUBLIC_URL: parsed.API_PUBLIC_URL.replace(/\/+$/, ''),
     FLOW_API_URL: parsed.FLOW_API_URL.replace(/\/+$/, ''),

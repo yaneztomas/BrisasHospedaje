@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env } from '../src/config/env.js';
-import { closePool } from '../src/db/pool.js';
+import { closePool, getDirectPool } from '../src/db/pool.js';
 import { withTransaction } from '../src/db/tx.js';
+import { invalidateCache } from '../src/lib/cache.js';
 
 const LOCATIONS_SEED = [
   {
@@ -437,8 +438,9 @@ const SETTINGS_SEED = [
   },
 ];
 
-export async function runSeed({ logger = console } = {}) {
-  return withTransaction(async (client) => {
+export async function runSeed({ logger = console, pool = null } = {}) {
+  const result = await withTransaction(
+    async (client) => {
     const locationIdsBySlug = new Map();
 
     for (const loc of LOCATIONS_SEED) {
@@ -652,15 +654,20 @@ export async function runSeed({ logger = console } = {}) {
     }
 
     logger?.info?.('[db:seed] Datos iniciales cargados de forma idempotente.');
-    return {
-      locations: LOCATIONS_SEED.length,
-      accommodations: ACCOMMODATIONS_SEED.length,
-      extras: EXTRAS_SEED.length,
-      reviews: REVIEWS_SEED.length,
-      admins: adminEmails.length,
-      settings: SETTINGS_SEED.length,
-    };
-  });
+      return {
+        locations: LOCATIONS_SEED.length,
+        accommodations: ACCOMMODATIONS_SEED.length,
+        extras: EXTRAS_SEED.length,
+        reviews: REVIEWS_SEED.length,
+        admins: adminEmails.length,
+        settings: SETTINGS_SEED.length,
+      };
+    },
+    { pool: pool || getDirectPool() }
+  );
+
+  invalidateCache();
+  return result;
 }
 
 const isMain =

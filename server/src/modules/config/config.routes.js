@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { checkDbHealth } from '../../db/pool.js';
+import { checkDbHealth, getPoolStats } from '../../db/pool.js';
 import { todayInSantiago } from '../../lib/dates.js';
 import { asyncHandler } from '../../middleware/asyncHandler.js';
 import { getBusinessSettings } from '../settings/settings.repository.js';
@@ -9,12 +9,15 @@ export function createConfigRouter() {
 
   router.get(
     '/health',
-    asyncHandler(async (_req, res) => {
-      const db = await checkDbHealth();
+    asyncHandler(async (req, res) => {
+      const deep = req.query.deep === 'true' || req.query.deep === '1';
+      const db = await checkDbHealth({ force: deep });
+      res.set('Cache-Control', 'no-store');
       res.json({
         status: 'ok',
         db,
         version: '1.1.0',
+        pool: getPoolStats(),
       });
     })
   );
@@ -24,6 +27,7 @@ export function createConfigRouter() {
     asyncHandler(async (_req, res) => {
       const settings = await getBusinessSettings();
 
+      res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
       res.json({
         currency: 'CLP',
         payment: {

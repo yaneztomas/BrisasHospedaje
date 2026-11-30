@@ -1,5 +1,6 @@
 import { ZodError } from 'zod';
 import { env } from '../config/env.js';
+import { isTransientDbError } from '../db/pool.js';
 import { AppError } from '../lib/errors.js';
 
 export function errorHandler(err, req, res, _next) {
@@ -45,6 +46,47 @@ export function errorHandler(err, req, res, _next) {
       error: {
         code: 'DATES_UNAVAILABLE',
         message: 'Las fechas seleccionadas ya no se encuentran disponibles.',
+        requestId,
+      },
+    });
+  }
+
+  if (err && err.code === '55P03') {
+    return res.status(409).json({
+      error: {
+        code: 'BOOKING_BUSY',
+        message: 'El alojamiento está procesando otra reserva en este instante. Intenta nuevamente.',
+        requestId,
+      },
+    });
+  }
+
+  if (err && (err.code === '40001' || err.code === '40P01')) {
+    return res.status(409).json({
+      error: {
+        code: 'CONCURRENCY_CONFLICT',
+        message: 'Conflicto de concurrencia al procesar la solicitud. Intenta nuevamente.',
+        requestId,
+      },
+    });
+  }
+
+  if (err && err.code === '57014') {
+    return res.status(503).json({
+      error: {
+        code: 'DB_TIMEOUT',
+        message: 'La base de datos tardó demasiado en responder. Por favor reintenta.',
+        requestId,
+      },
+    });
+  }
+
+  if (err && (['53300', '08001', '08006', '57P03'].includes(err.code) || isTransientDbError(err))) {
+    return res.status(503).json({
+      error: {
+        code: 'DB_UNAVAILABLE',
+        message:
+          'La base de datos se está reactivando o no está disponible momentáneamente. Intenta en unos segundos.',
         requestId,
       },
     });

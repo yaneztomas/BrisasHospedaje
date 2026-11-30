@@ -204,7 +204,9 @@ export async function createIncidentTicket({
           },
           client
         );
-        break;
+        if (created) {
+          break;
+        }
       } catch (err) {
         if (err.code === '23505') {
           continue;

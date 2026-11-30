@@ -31,20 +31,18 @@ export async function expireOverdueBookingsForAccommodation(accommodationId, cli
     [expiredIds]
   );
 
-  for (const bookingId of expiredIds) {
-    await client.query(
-      `
-      INSERT INTO booking_events (
-        booking_id, event_type, from_status, to_status, actor_type, data
-      )
-      VALUES (
-        $1, 'status_changed', 'pending_payment'::booking_status,
-        'expired'::booking_status, 'system', '{"reason":"lazy_expiration"}'::jsonb
-      )
-      `,
-      [bookingId]
-    );
-  }
+  await client.query(
+    `
+    INSERT INTO booking_events (
+      booking_id, event_type, from_status, to_status, actor_type, data
+    )
+    SELECT
+      id, 'status_changed', 'pending_payment'::booking_status,
+      'expired'::booking_status, 'system', '{"reason":"lazy_expiration"}'::jsonb
+    FROM unnest($1::uuid[]) AS id
+    `,
+    [expiredIds]
+  );
 
   return expiredIds;
 }

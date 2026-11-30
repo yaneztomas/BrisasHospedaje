@@ -16,6 +16,8 @@ const slugParamsSchema = z.object({
   slug: z.string().trim().regex(/^[a-z0-9-]+$/),
 });
 
+const PUBLIC_CACHE_HEADER = 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';
+
 export function createCatalogRouter() {
   const router = Router();
 
@@ -23,6 +25,7 @@ export function createCatalogRouter() {
     '/locations',
     asyncHandler(async (_req, res) => {
       const items = await listActiveLocationsWithAccommodations();
+      res.set('Cache-Control', PUBLIC_CACHE_HEADER);
       res.json({ items });
     })
   );
@@ -31,6 +34,7 @@ export function createCatalogRouter() {
     '/accommodations',
     asyncHandler(async (_req, res) => {
       const items = await listActiveAccommodations();
+      res.set('Cache-Control', PUBLIC_CACHE_HEADER);
       res.json({ items });
     })
   );
@@ -43,6 +47,7 @@ export function createCatalogRouter() {
       if (!accommodation) {
         throw notFound('Alojamiento no encontrado.');
       }
+      res.set('Cache-Control', PUBLIC_CACHE_HEADER);
       res.json(accommodation);
     })
   );
@@ -51,6 +56,7 @@ export function createCatalogRouter() {
     '/extras',
     asyncHandler(async (_req, res) => {
       const items = await listActiveExtras();
+      res.set('Cache-Control', PUBLIC_CACHE_HEADER);
       res.json({ items });
     })
   );
@@ -63,6 +69,7 @@ export function createCatalogRouter() {
         listVisibleReviews(),
       ]);
 
+      res.set('Cache-Control', PUBLIC_CACHE_HEADER);
       res.json({
         summary: {
           rating: settings.googleRating,

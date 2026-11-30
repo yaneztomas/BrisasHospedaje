@@ -48,7 +48,69 @@ function throwForQuoteIssue(issues) {
   throw unprocessable(first.code, first.message, issues);
 }
 
-export async function createBooking(payload, { idempotencyKey = null } = {}) {
+async function loadExistingIdempotentBooking(bookingId, requestHash, queryFn = defaultQuery) {
+  const full = await findBookingWithRelationsById(bookingId);
+  const pendingPayment = full.payments.find((p) => p.status === 'pending') || full.payments[0];
+  const freshToken = randomToken(32);
+  await queryFn('UPDATE bookings SET access_token_hash = $1 WHERE id = $2', [
+    sha256(freshToken),
+    bookingId,
+  ]);
+
+  return {
+    booking: {
+      id: full.booking.id,
+      code: full.booking.code,
+      status: full.booking.status,
+      accommodation: {
+        slug: full.booking.accommodation_slug,
+        name: full.booking.accommodation_name,
+      },
+      checkIn: full.booking.check_in,
+      checkOut: full.booking.check_out,
+      nights: Number(full.booking.nights),
+      guests: Number(full.booking.guests),
+      lodgingTotal: Number(full.booking.lodging_total),
+      extrasTotal: Number(full.booking.extras_total),
+      discountTotal: Number(full.booking.discount_total),
+      total: Number(full.booking.total_amount),
+      paymentMode: full.booking.payment_mode,
+      depositPercent:
+        full.booking.deposit_percent !== null
+          ? Number(full.booking.deposit_percent)
+          : null,
+      amountDueNow: Number(full.booking.amount_due_now),
+      balanceDue: Math.max(
+        0,
+        Number(full.booking.total_amount) - Number(full.booking.amount_paid)
+      ),
+      currency: full.booking.currency,
+      expiresAt: full.booking.expires_at,
+    },
+    accessToken: freshToken,
+    payment: pendingPayment
+      ? {
+          provider: pendingPayment.provider,
+          flowToken: pendingPayment.flowToken,
+          redirectUrl: pendingPayment.paymentUrl,
+        }
+      : null,
+  };
+}
+
+export async function createBooking(payload, { idempotencyKey = null, deps = {} } = {}) {
+  const runQuery = deps.query || defaultQuery;
+  const runTx = deps.withTransaction || withTransaction;
+  const createFlowFn = deps.createFlowPayment || createFlowPayment;
+  const loadExtrasFn = deps.listActiveExtras || listActiveExtras;
+  const loadSettingsFn = deps.getBusinessSettings || getBusinessSettings;
+  const loadRatesFn = deps.getSeasonalRatesForAccommodation || getSeasonalRatesForAccommodation;
+  const loadUnavailableFn =
+    deps.getUnavailableNightsForAccommodation || getUnavailableNightsForAccommodation;
+  const expireOverdueFn =
+    deps.expireOverdueBookingsForAccommodation || expireOverdueBookingsForAccommodation;
+  const codeGenFn = deps.generateBookingCode || generateBookingCode;
+
   const cleanIdempotencyKey =
     typeof idempotencyKey === 'string' && idempotencyKey.trim()
       ? idempotencyKey.trim().slice(0, 128)
@@ -56,7 +118,7 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
   const requestHash = computeRequestHash(payload);
 
   if (cleanIdempotencyKey) {
-    const { rows: existingRows } = await defaultQuery(
+    const { rows: existingRows } = await runQuery(
       'SELECT id, price_breakdown FROM bookings WHERE idempotency_key = $1',
       [cleanIdempotencyKey]
     );
@@ -70,61 +132,20 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
         );
       }
 
-      const full = await findBookingWithRelationsById(existing.id);
-      const pendingPayment = full.payments.find((p) => p.status === 'pending') || full.payments[0];
-      const freshToken = randomToken(32);
-      await defaultQuery('UPDATE bookings SET access_token_hash = $1 WHERE id = $2', [
-        sha256(freshToken),
-        existing.id,
-      ]);
-
-      return {
-        booking: {
-          id: full.booking.id,
-          code: full.booking.code,
-          status: full.booking.status,
-          accommodation: {
-            slug: full.booking.accommodation_slug,
-            name: full.booking.accommodation_name,
-          },
-          checkIn: full.booking.check_in,
-          checkOut: full.booking.check_out,
-          nights: Number(full.booking.nights),
-          guests: Number(full.booking.guests),
-          lodgingTotal: Number(full.booking.lodging_total),
-          extrasTotal: Number(full.booking.extras_total),
-          discountTotal: Number(full.booking.discount_total),
-          total: Number(full.booking.total_amount),
-          paymentMode: full.booking.payment_mode,
-          depositPercent:
-            full.booking.deposit_percent !== null
-              ? Number(full.booking.deposit_percent)
-              : null,
-          amountDueNow: Number(full.booking.amount_due_now),
-          balanceDue: Math.max(
-            0,
-            Number(full.booking.total_amount) - Number(full.booking.amount_paid)
-          ),
-          currency: full.booking.currency,
-          expiresAt: full.booking.expires_at,
-        },
-        accessToken: freshToken,
-        payment: pendingPayment
-          ? {
-              provider: pendingPayment.provider,
-              flowToken: pendingPayment.flowToken,
-              redirectUrl: pendingPayment.paymentUrl,
-            }
-          : null,
-      };
+      if (deps.loadIdempotentBooking) {
+        return deps.loadIdempotentBooking(existing.id, requestHash);
+      }
+      return loadExistingIdempotentBooking(existing.id, requestHash, runQuery);
     }
   }
+
+  const [catalogExtras, settings] = await Promise.all([loadExtrasFn(), loadSettingsFn()]);
 
   const accessToken = randomToken(32);
   const accessTokenHash = sha256(accessToken);
   const normalizedRut = payload.customer.rut ? normalizeRut(payload.customer.rut) : null;
 
-  const txResult = await withTransaction(async (client) => {
+  const txResult = await runTx(async (client) => {
     const { rows: accRows } = await client.query(
       `
       SELECT
@@ -144,31 +165,32 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
     }
     const acc = accRows[0];
 
-    await expireOverdueBookingsForAccommodation(acc.id, client);
-
-    const { rows: blockRows } = await client.query(
-      `
-      SELECT id
-      FROM date_blocks
-      WHERE accommodation_id = $1
-        AND period && daterange($2::date, $3::date, '[)')
-      LIMIT 1
-      `,
-      [acc.id, payload.checkIn, payload.checkOut]
-    );
-    if (blockRows.length > 0) {
-      throw conflict(
-        'DATES_UNAVAILABLE',
-        'Las fechas seleccionadas están bloqueadas y no disponibles.'
+    if (cleanIdempotencyKey) {
+      const { rows: idemRows } = await client.query(
+        'SELECT id, price_breakdown FROM bookings WHERE idempotency_key = $1',
+        [cleanIdempotencyKey]
       );
+      if (idemRows.length > 0) {
+        const existing = idemRows[0];
+        if (existing.price_breakdown?._requestHash !== requestHash) {
+          throw conflict(
+            'IDEMPOTENCY_CONFLICT',
+            'La clave Idempotency-Key ya fue utilizada con datos diferentes.'
+          );
+        }
+        return { idempotentBookingId: existing.id };
+      }
     }
 
-    const [catalogExtras, seasonalRates, unavailableNights, settings] = await Promise.all([
-      listActiveExtras(client),
-      getSeasonalRatesForAccommodation(acc.id, payload.checkIn, payload.checkOut, client),
-      getUnavailableNightsForAccommodation(acc.id, payload.checkIn, payload.checkOut, client),
-      getBusinessSettings(client),
-    ]);
+    await expireOverdueFn(acc.id, client);
+
+    const seasonalRates = await loadRatesFn(acc.id, payload.checkIn, payload.checkOut, client);
+    const unavailableNights = await loadUnavailableFn(
+      acc.id,
+      payload.checkIn,
+      payload.checkOut,
+      client
+    );
 
     const quote = calculateQuote({
       accommodation: {
@@ -219,7 +241,7 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
 
     let insertedBooking = null;
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      const code = generateBookingCode();
+      const code = codeGenFn();
       try {
         const { rows: bookingRows } = await client.query(
           `
@@ -239,6 +261,7 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
             $17, $18, 0, $19::jsonb,
             $20, $21, $22
           )
+          ON CONFLICT (code) DO NOTHING
           RETURNING *
           `,
           [
@@ -266,6 +289,9 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
             expiresAt,
           ]
         );
+        if (bookingRows.length === 0) {
+          continue;
+        }
         insertedBooking = bookingRows[0];
         break;
       } catch (err) {
@@ -275,8 +301,25 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
             'Las fechas seleccionadas acaban de ser reservadas por otro huésped.'
           );
         }
-        if (err.code === '23505' && err.constraint === 'bookings_code_key') {
-          continue;
+        if (
+          err.code === '23505' &&
+          cleanIdempotencyKey &&
+          (err.constraint === 'bookings_idempotency_key_key' ||
+            String(err.detail || '').includes('idempotency_key'))
+        ) {
+          const { rows: dupRows } = await client.query(
+            'SELECT id, price_breakdown FROM bookings WHERE idempotency_key = $1',
+            [cleanIdempotencyKey]
+          );
+          if (dupRows.length > 0) {
+            if (dupRows[0].price_breakdown?._requestHash !== requestHash) {
+              throw conflict(
+                'IDEMPOTENCY_CONFLICT',
+                'La clave Idempotency-Key ya fue utilizada con datos diferentes.'
+              );
+            }
+            return { idempotentBookingId: dupRows[0].id };
+          }
         }
         throw err;
       }
@@ -286,22 +329,43 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
       throw new Error('No fue posible generar un código de reserva único.');
     }
 
-    for (const extra of quote.extras) {
+    if (quote.extras.length > 0) {
       await client.query(
         `
         INSERT INTO booking_extras (
           booking_id, extra_id, name_snapshot, pricing_unit, unit_price, quantity, subtotal
         )
-        VALUES ($1, $2, $3, $4::extra_pricing_unit, $5, $6, $7)
+        SELECT
+          $1::uuid,
+          t.extra_id,
+          t.name_snapshot,
+          t.pricing_unit::extra_pricing_unit,
+          t.unit_price,
+          t.quantity,
+          t.subtotal
+        FROM unnest(
+          $2::uuid[],
+          $3::text[],
+          $4::text[],
+          $5::integer[],
+          $6::smallint[],
+          $7::integer[]
+        ) AS t(extra_id, name_snapshot, pricing_unit, unit_price, quantity, subtotal)
+        ON CONFLICT (booking_id, extra_id) DO UPDATE SET
+          name_snapshot = EXCLUDED.name_snapshot,
+          pricing_unit = EXCLUDED.pricing_unit,
+          unit_price = EXCLUDED.unit_price,
+          quantity = EXCLUDED.quantity,
+          subtotal = EXCLUDED.subtotal
         `,
         [
           insertedBooking.id,
-          extra.extraId,
-          extra.name,
-          extra.pricingUnit,
-          extra.unitPrice,
-          extra.quantity,
-          extra.subtotal,
+          quote.extras.map((e) => e.extraId),
+          quote.extras.map((e) => e.name),
+          quote.extras.map((e) => e.pricingUnit),
+          quote.extras.map((e) => e.unitPrice),
+          quote.extras.map((e) => e.quantity),
+          quote.extras.map((e) => e.subtotal),
         ]
       );
     }
@@ -333,10 +397,18 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
         booking_id, provider, status, amount, currency, commerce_order
       )
       VALUES ($1, 'flow'::payment_provider, 'pending'::payment_status, $2, 'CLP', $3)
+      ON CONFLICT (commerce_order) DO NOTHING
       RETURNING *
       `,
       [insertedBooking.id, quote.amountDueNow, commerceOrder]
     );
+
+    if (paymentRows.length === 0) {
+      throw conflict(
+        'BOOKING_PAYMENT_CONFLICT',
+        'Conflicto al registrar el intento de pago de la reserva.'
+      );
+    }
 
     return {
       booking: insertedBooking,
@@ -347,6 +419,13 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
     };
   });
 
+  if (txResult.idempotentBookingId) {
+    if (deps.loadIdempotentBooking) {
+      return deps.loadIdempotentBooking(txResult.idempotentBookingId, requestHash);
+    }
+    return loadExistingIdempotentBooking(txResult.idempotentBookingId, requestHash, runQuery);
+  }
+
   const subject = `Reserva ${txResult.booking.code} · ${txResult.accommodation.name} · ${formatDateRangeCL(
     payload.checkIn,
     payload.checkOut
@@ -354,7 +433,7 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
 
   let flowResponse;
   try {
-    flowResponse = await createFlowPayment({
+    flowResponse = await createFlowFn({
       commerceOrder: txResult.payment.commerce_order,
       subject,
       amount: txResult.payment.amount,
@@ -363,7 +442,7 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
       timeoutSeconds: txResult.settings.holdMinutes * 60,
     });
 
-    await defaultQuery(
+    await runQuery(
       `
       UPDATE payments
       SET flow_token = $1,
@@ -375,7 +454,7 @@ export async function createBooking(payload, { idempotencyKey = null } = {}) {
       [flowResponse.token, flowResponse.flowOrder, flowResponse.redirectUrl, txResult.payment.id]
     );
   } catch (err) {
-    await withTransaction(async (client) => {
+    await runTx(async (client) => {
       await client.query(
         `
         UPDATE bookings
