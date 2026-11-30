@@ -4,6 +4,7 @@ import { api } from '@/api/client';
 import { BookingReceipt } from '@/components/booking/BookingReceipt';
 import { ConditionsSection } from '@/components/booking/ConditionsSection';
 import wizardStyles from '@/components/booking/BookingWizard.module.css';
+import { isTrustedFlowRedirectUrl } from '@/utils/flowUrl';
 import styles from './Pages.module.css';
 
 export function BookingStatusPage() {
@@ -13,6 +14,8 @@ export function BookingStatusPage() {
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState('');
 
   const queryToken = searchParams.get('t') || '';
 
@@ -20,6 +23,7 @@ export function BookingStatusPage() {
     let active = true;
     setLoading(true);
     setError('');
+    setRetryError('');
 
     async function loadStatus() {
       if (queryToken) {
@@ -55,6 +59,36 @@ export function BookingStatusPage() {
     };
   }, [code, queryToken, navigate]);
 
+  const canRetryPayment =
+    Boolean(booking) && ['pending_payment', 'expired'].includes(booking.status);
+  const latestPayment = booking?.payments?.[booking.payments.length - 1] || null;
+  const lastPaymentRejected =
+    latestPayment?.status === 'rejected' || latestPayment?.status === 'cancelled';
+
+  const handleRetryPayment = async () => {
+    if (!booking?.code) return;
+    let isRedirecting = false;
+    setRetrying(true);
+    setRetryError('');
+    try {
+      const res = await api.retryBookingPayment(booking.code);
+      const redirectUrl = res?.payment?.redirectUrl || '';
+      if (!isTrustedFlowRedirectUrl(redirectUrl)) {
+        throw new Error('No recibimos una URL válida desde Flow para reintentar el pago.');
+      }
+      isRedirecting = true;
+      window.location.assign(redirectUrl);
+    } catch (err) {
+      setRetryError(
+        err?.message || 'No fue posible iniciar el reintento de pago en Flow.'
+      );
+    } finally {
+      if (!isRedirecting) {
+        setRetrying(false);
+      }
+    }
+  };
+
   return (
     <section className={styles.pageSection}>
       <div className="container">
@@ -82,6 +116,46 @@ export function BookingStatusPage() {
             </div>
           ) : booking ? (
             <>
+              {canRetryPayment && (
+                <div
+                  className={lastPaymentRejected ? wizardStyles.alertError : wizardStyles.alertInfo}
+                  role="status"
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    marginBottom: 18,
+                  }}
+                >
+                  <div>
+                    <strong style={{ display: 'block', marginBottom: 4 }}>
+                      {lastPaymentRejected
+                        ? 'El último intento de pago fue rechazado o anulado.'
+                        : booking.status === 'expired'
+                          ? 'El tiempo de reserva expiró antes de completar el pago.'
+                          : 'Tu reserva está pendiente de pago.'}
+                    </strong>
+                    <span>
+                      Puedes generar un nuevo enlace seguro en Flow para confirmar tu estadía.
+                    </span>
+                    {retryError && (
+                      <div style={{ marginTop: 6, color: '#991b1b', fontWeight: 600 }}>
+                        {retryError}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className={wizardStyles.btnPrimary}
+                    disabled={retrying}
+                    onClick={handleRetryPayment}
+                  >
+                    {retrying ? 'Conectando con Flow...' : 'Reintentar pago en Flow'}
+                  </button>
+                </div>
+              )}
               <BookingReceipt booking={booking} emails={booking.emails || []} />
               <ConditionsSection showTitle />
               <div className={wizardStyles.actionsRow} style={{ justifyContent: 'flex-end' }}>

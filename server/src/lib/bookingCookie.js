@@ -1,7 +1,44 @@
+import crypto from 'node:crypto';
 import { env } from '../config/env.js';
 import { isSecureRequest } from '../middleware/enforceHttps.js';
+import { safeEqualHex } from './tokens.js';
 
 export const BOOKING_SESSION_COOKIE = 'brisas_booking_session';
+
+export function createSignedBookingSessionToken(
+  code,
+  accessTokenHash,
+  secret = env.FLOW_SECRET_KEY
+) {
+  if (!code || !accessTokenHash || !secret) {
+    return '';
+  }
+  const normalizedCode = String(code).trim().toUpperCase();
+  const mac = crypto
+    .createHmac('sha256', String(secret))
+    .update(`booking-session:v1:${normalizedCode}:${String(accessTokenHash)}`, 'utf8')
+    .digest('hex');
+  return `s.${mac}`;
+}
+
+export function verifySignedBookingSessionToken(
+  code,
+  accessTokenHash,
+  candidateToken,
+  secret = env.FLOW_SECRET_KEY
+) {
+  if (
+    typeof candidateToken !== 'string' ||
+    !candidateToken.startsWith('s.') ||
+    !code ||
+    !accessTokenHash ||
+    !secret
+  ) {
+    return false;
+  }
+  const expected = createSignedBookingSessionToken(code, accessTokenHash, secret);
+  return safeEqualHex(expected.slice(2), candidateToken.slice(2));
+}
 
 export function parseCookieHeader(cookieHeader) {
   const cookies = Object.create(null);
@@ -87,14 +124,21 @@ function appendSetCookieHeader(res, cookieString) {
 export function setBookingSessionCookie(
   req,
   res,
-  { code, accessToken, maxAgeSeconds = 2_592_000 },
+  { code, accessToken, accessTokenHash, maxAgeSeconds = 2_592_000 },
   config = env
 ) {
-  if (!code || !accessToken) {
+  const cookieToken =
+    accessToken ||
+    createSignedBookingSessionToken(
+      code,
+      accessTokenHash,
+      config.FLOW_SECRET_KEY || env.FLOW_SECRET_KEY
+    );
+  if (!code || !cookieToken) {
     return;
   }
 
-  const value = encodeBookingCookieValue(code, accessToken);
+  const value = encodeBookingCookieValue(code, cookieToken);
   const maxAge = Math.max(60, Math.trunc(Number(maxAgeSeconds) || 2_592_000));
   const parts = [
     `${BOOKING_SESSION_COOKIE}=${value}`,

@@ -4,10 +4,12 @@ import { createApp } from '../src/app.js';
 import {
   BOOKING_SESSION_COOKIE,
   clearBookingSessionCookie,
+  createSignedBookingSessionToken,
   encodeBookingCookieValue,
   extractBookingTokenFromCookie,
   parseCookieHeader,
   setBookingSessionCookie,
+  verifySignedBookingSessionToken,
 } from '../src/lib/bookingCookie.js';
 import { createBookingsRouter } from '../src/modules/bookings/bookings.routes.js';
 import { createBookingBodySchema } from '../src/modules/bookings/bookings.schemas.js';
@@ -199,4 +201,37 @@ test('booking routes enforce rate limiters, reject query token bypass, and rejec
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('signed booking session cookie binds to accessTokenHash, rejects tampering or wrong code', () => {
+  const tokenHash = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
+  const secret = 'test-flow-secret-key';
+  const signedToken = createSignedBookingSessionToken('bq-sec123', tokenHash, secret);
+
+  assert.ok(signedToken.startsWith('s.'));
+  assert.equal(verifySignedBookingSessionToken('BQ-SEC123', tokenHash, signedToken, secret), true);
+  assert.equal(verifySignedBookingSessionToken('BQ-OTHER1', tokenHash, signedToken, secret), false);
+  assert.equal(
+    verifySignedBookingSessionToken('BQ-SEC123', tokenHash, `${signedToken.slice(0, -1)}0`, secret),
+    false
+  );
+
+  const resCollector = createHeaderCollector();
+  setBookingSessionCookie(
+    { headers: {} },
+    resCollector,
+    { code: 'BQ-SEC123', accessTokenHash: tokenHash },
+    { FORCE_HTTPS: true, NODE_ENV: 'production', FLOW_SECRET_KEY: secret }
+  );
+
+  const setCookie = resCollector.headers.get('set-cookie')[0];
+  assert.ok(setCookie.includes('HttpOnly'));
+  assert.ok(setCookie.includes('SameSite=Lax'));
+  assert.ok(setCookie.includes('Secure'));
+  const extracted = extractBookingTokenFromCookie(
+    { headers: { cookie: setCookie.split(';')[0] } },
+    'BQ-SEC123'
+  );
+  assert.equal(extracted, signedToken);
+  assert.equal(verifySignedBookingSessionToken('BQ-SEC123', tokenHash, extracted, secret), true);
 });

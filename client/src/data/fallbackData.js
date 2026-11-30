@@ -582,6 +582,8 @@ export const PUBLIC_CONFIG_FALLBACK = {
     mode: 'customer_choice',
     depositPercent: 50,
     provider: 'flow',
+    mock: true,
+    environment: 'mock',
   },
   booking: {
     holdMinutes: 30,

@@ -38,10 +38,11 @@ export function buildReturnRedirectUrl(outcome) {
 function applyBookingCookieFromOutcome(req, res, outcome) {
   res.set('Cache-Control', 'no-store, private');
   res.set('Vary', 'Cookie');
-  if (outcome?.booking?.code && outcome?.accessToken) {
+  if (outcome?.booking?.code && (outcome?.accessToken || outcome?.accessTokenHash)) {
     setBookingSessionCookie(req, res, {
       code: outcome.booking.code,
       accessToken: outcome.accessToken,
+      accessTokenHash: outcome.accessTokenHash,
     });
   }
 }

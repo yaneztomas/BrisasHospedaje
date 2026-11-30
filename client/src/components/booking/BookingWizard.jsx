@@ -4,6 +4,7 @@ import { api } from '@/api/client';
 import { ACCOMMODATIONS, EXTRAS } from '@/data/fallbackData';
 import { useLocations } from '@/hooks/useLocations';
 import { addDays, todayInSantiago } from '@/utils/dates';
+import { isTrustedFlowRedirectUrl } from '@/utils/flowUrl';
 import { formatCLP } from '@/utils/formatCLP';
 import styles from './BookingWizard.module.css';
 import { StepConfirmation } from './StepConfirmation';
@@ -62,6 +63,10 @@ export function BookingWizard({ initialSlug }) {
   const [pendingBooking, setPendingBooking] = useState(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey());
   const [confirmationData, setConfirmationData] = useState(null);
+  const [paymentGateway, setPaymentGateway] = useState({
+    mock: true,
+    environment: 'mock',
+  });
 
   useEffect(() => {
     if (initialSlug && unitList.some((a) => a.slug === initialSlug)) {
@@ -101,8 +106,16 @@ export function BookingWizard({ initialSlug }) {
     api
       .getConfig()
       .then((cfg) => {
-        if (active && cfg?.today) {
+        if (!active) return;
+        if (cfg?.today) {
           setTodayStr(cfg.today);
+        }
+        if (cfg?.payment) {
+          const isMock = cfg.payment.mock !== false;
+          setPaymentGateway({
+            mock: isMock,
+            environment: cfg.payment.environment || (isMock ? 'mock' : 'sandbox'),
+          });
         }
       })
       .catch(() => {});
@@ -284,6 +297,8 @@ export function BookingWizard({ initialSlug }) {
         code: created.booking.code,
         accessToken: created.accessToken,
         flowToken: created.payment.flowToken,
+        redirectUrl: created.payment?.redirectUrl || '',
+        mock: created.payment?.mock,
         paymentMode: chosenMode,
       };
       setPendingBooking(activeBooking);
@@ -295,8 +310,22 @@ export function BookingWizard({ initialSlug }) {
       activeBooking = {
         ...activeBooking,
         flowToken: retried.payment.flowToken,
+        redirectUrl: retried.payment?.redirectUrl || '',
+        mock: retried.payment?.mock,
       };
       setPendingBooking(activeBooking);
+    }
+
+    const useMockSimulation =
+      activeBooking.mock === true ||
+      (activeBooking.mock === undefined && paymentGateway.mock);
+
+    if (!useMockSimulation) {
+      if (!isTrustedFlowRedirectUrl(activeBooking.redirectUrl)) {
+        throw new Error('La URL de pago devuelta por Flow no es válida.');
+      }
+      window.location.assign(activeBooking.redirectUrl);
+      return { redirecting: true };
     }
 
     const simRes = await api.simulateFlowPayment({
@@ -306,7 +335,7 @@ export function BookingWizard({ initialSlug }) {
     });
 
     if (simRes.result === 'rejected') {
-      setPendingBooking({ ...activeBooking, flowToken: null });
+      setPendingBooking({ ...activeBooking, flowToken: null, redirectUrl: '' });
       return { rejected: true, message: simRes.message };
     }
 
@@ -402,6 +431,8 @@ export function BookingWizard({ initialSlug }) {
           customer={customer}
           quote={quote}
           paymentMode={paymentMode}
+          isFlowMock={paymentGateway.mock}
+          flowEnvironment={paymentGateway.environment}
           onChangePaymentMode={(mode) => {
             setPaymentMode(mode);
             setIdempotencyKey(createIdempotencyKey());

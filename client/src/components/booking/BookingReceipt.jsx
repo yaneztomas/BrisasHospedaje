@@ -24,21 +24,23 @@ export function BookingReceipt({ booking, payment, emails = [], accessToken }) {
     emails.length > 0
       ? emails
       : booking.emails && booking.emails.length > 0
-      ? booking.emails
-      : [
-          {
-            recipientType: 'customer',
-            to: booking.customer?.email,
-            status: 'sent',
-            subject: `Comprobante de Reserva ${booking.code}`,
-          },
-          {
-            recipientType: 'owner',
-            to: SITE_INFO.email,
-            status: 'sent',
-            subject: `Nueva Reserva Confirmada ${booking.code}`,
-          },
-        ];
+        ? booking.emails
+        : booking.status === 'confirmed'
+          ? [
+              {
+                recipientType: 'customer',
+                to: booking.customer?.email,
+                status: 'sent',
+                subject: `Comprobante de Reserva ${booking.code}`,
+              },
+              {
+                recipientType: 'owner',
+                to: SITE_INFO.email,
+                status: 'sent',
+                subject: `Nueva Reserva Confirmada ${booking.code}`,
+              },
+            ]
+          : [];
 
   const statusText = STATUS_LABELS[booking.status] || booking.status;
 
@@ -186,32 +188,38 @@ export function BookingReceipt({ booking, payment, emails = [], accessToken }) {
 
         <div className={styles.receiptBox}>
           <h4>Notificaciones de Correo Electrónico</h4>
-          <div className={styles.emailStatusList}>
-            {emailNotifications.map((emailItem, idx) => {
-              const role = emailItem.recipientRole || emailItem.recipientType;
-              const recipientAddress = emailItem.toEmail || emailItem.to || '-';
-              const statusLabel =
-                emailItem.status === 'failed'
-                  ? 'No enviado (error SMTP)'
-                  : emailItem.status === 'skipped'
-                  ? 'Omitido / deshabilitado'
-                  : 'Correo enviado';
+          {emailNotifications.length > 0 ? (
+            <div className={styles.emailStatusList}>
+              {emailNotifications.map((emailItem, idx) => {
+                const role = emailItem.recipientRole || emailItem.recipientType;
+                const recipientAddress = emailItem.toEmail || emailItem.to || '-';
+                const statusLabel =
+                  emailItem.status === 'failed'
+                    ? 'No enviado (error SMTP)'
+                    : emailItem.status === 'skipped'
+                    ? 'Omitido / deshabilitado'
+                    : 'Correo enviado';
 
-              return (
-                <div key={`${recipientAddress}-${idx}`} className={styles.emailStatusItem}>
-                  <div>
-                    <strong style={{ display: 'block', color: 'var(--ocean-dark)' }}>
-                      {role === 'owner'
-                        ? 'Administración / Propietario'
-                        : 'Comprobante al Cliente'}
-                    </strong>
-                    <span style={{ color: 'var(--text-muted)' }}>{recipientAddress}</span>
+                return (
+                  <div key={`${recipientAddress}-${idx}`} className={styles.emailStatusItem}>
+                    <div>
+                      <strong style={{ display: 'block', color: 'var(--ocean-dark)' }}>
+                        {role === 'owner'
+                          ? 'Administración / Propietario'
+                          : 'Comprobante al Cliente'}
+                      </strong>
+                      <span style={{ color: 'var(--text-muted)' }}>{recipientAddress}</span>
+                    </div>
+                    <span className={styles.emailStatusBadge}>{statusLabel}</span>
                   </div>
-                  <span className={styles.emailStatusBadge}>{statusLabel}</span>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+              Los comprobantes por correo se enviarán automáticamente al confirmarse el pago.
+            </p>
+          )}
           {booking?.code && (
             <div style={{ marginTop: 12, fontSize: '0.84rem' }}>
               Enlace directo de seguimiento:{' '}

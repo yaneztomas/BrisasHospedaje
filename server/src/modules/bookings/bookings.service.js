@@ -1,6 +1,8 @@
+import { env } from '../../config/env.js';
 import { query as defaultQuery } from '../../db/pool.js';
 import { withTransaction } from '../../db/tx.js';
 import { generateBookingCode } from '../../lib/bookingCode.js';
+import { verifySignedBookingSessionToken } from '../../lib/bookingCookie.js';
 import { formatDateRangeCL } from '../../lib/dates.js';
 import { conflict, gone, notFound, unprocessable } from '../../lib/errors.js';
 import { calculateQuote } from '../../lib/money.js';
@@ -19,6 +21,10 @@ import {
   findBookingWithRelationsById,
   formatBookingDetailResponse,
 } from './bookings.repository.js';
+
+function isFlowMockMode() {
+  return Boolean(env.FLOW_MOCK && env.NODE_ENV !== 'production');
+}
 
 function computeRequestHash(payload) {
   const canonical = {
@@ -91,6 +97,7 @@ async function loadExistingIdempotentBooking(bookingId, requestHash, queryFn = d
     payment: pendingPayment
       ? {
           provider: pendingPayment.provider,
+          mock: isFlowMockMode(),
           flowToken: pendingPayment.flowToken,
           redirectUrl: pendingPayment.paymentUrl,
         }
@@ -517,6 +524,7 @@ export async function createBooking(payload, { idempotencyKey = null, deps = {} 
     accessToken,
     payment: {
       provider: 'flow',
+      mock: isFlowMockMode(),
       flowToken: flowResponse.token,
       redirectUrl: flowResponse.redirectUrl,
     },
@@ -529,7 +537,14 @@ export async function verifyBookingAccessToken(code, rawToken) {
   }
 
   const bookingRow = await findBookingRowByCode(code);
-  if (!bookingRow || !safeEqualHex(sha256(rawToken), bookingRow.access_token_hash)) {
+  const isRawMatch = Boolean(
+    bookingRow && safeEqualHex(sha256(rawToken), bookingRow.access_token_hash)
+  );
+  const isSignedMatch = Boolean(
+    bookingRow &&
+      verifySignedBookingSessionToken(bookingRow.code, bookingRow.access_token_hash, rawToken)
+  );
+  if (!isRawMatch && !isSignedMatch) {
     throw notFound('Reserva no encontrada.');
   }
 
@@ -701,6 +716,7 @@ export async function retryBookingPayment(code, rawToken) {
   return {
     payment: {
       provider: 'flow',
+      mock: isFlowMockMode(),
       flowToken: flowResponse.token,
       redirectUrl: flowResponse.redirectUrl,
     },

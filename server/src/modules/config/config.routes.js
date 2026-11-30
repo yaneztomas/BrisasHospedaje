@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { env } from '../../config/env.js';
 import { checkDbHealth, getPoolStats } from '../../db/pool.js';
 import { todayInSantiago } from '../../lib/dates.js';
 import { asyncHandler } from '../../middleware/asyncHandler.js';
@@ -26,6 +27,12 @@ export function createConfigRouter() {
     '/config',
     asyncHandler(async (_req, res) => {
       const settings = await getBusinessSettings();
+      const isFlowMock = Boolean(env.FLOW_MOCK && env.NODE_ENV !== 'production');
+      const flowEnvironment = isFlowMock
+        ? 'mock'
+        : /sandbox\.flow\.cl/i.test(env.FLOW_API_URL)
+          ? 'sandbox'
+          : 'production';
 
       res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
       res.json({
@@ -34,6 +41,8 @@ export function createConfigRouter() {
           mode: settings.paymentMode,
           depositPercent: settings.depositPercent,
           provider: 'flow',
+          mock: isFlowMock,
+          environment: flowEnvironment,
         },
         booking: {
           holdMinutes: settings.holdMinutes,

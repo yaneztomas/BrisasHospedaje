@@ -30,6 +30,8 @@ export function StepPayment({
   customer,
   quote,
   paymentMode,
+  isFlowMock = true,
+  flowEnvironment = 'mock',
   onChangePaymentMode,
   onBack,
   onGoToDates,
@@ -38,6 +40,7 @@ export function StepPayment({
   const [methodDetail, setMethodDetail] = useState(PAYMENT_METHODS[0].id);
   const [simulationOutcome, setSimulationOutcome] = useState('paid');
   const [processing, setProcessing] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
   const [errorState, setErrorState] = useState(null);
 
   const total = quote?.total || 0;
@@ -47,6 +50,7 @@ export function StepPayment({
   const balanceDue = Math.max(0, total - amountDueNow);
 
   const handlePayClick = async () => {
+    let isRedirecting = false;
     setProcessing(true);
     setErrorState(null);
     try {
@@ -55,6 +59,11 @@ export function StepPayment({
         methodDetail,
         simulationOutcome,
       });
+      if (result?.redirecting) {
+        isRedirecting = true;
+        setRedirecting(true);
+        return;
+      }
       if (result?.rejected) {
         setErrorState({
           type: 'rejected',
@@ -74,20 +83,27 @@ export function StepPayment({
       } else {
         setErrorState({
           type: 'error',
-          message: err?.message || 'Ocurrió un error al procesar el pago simulado.',
+          message: err?.message || 'Ocurrió un error al procesar el pago.',
         });
       }
     } finally {
-      setProcessing(false);
+      if (!isRedirecting) {
+        setProcessing(false);
+      }
     }
   };
 
   return (
     <div className={styles.panelCard}>
-      <h2 className={styles.sectionTitle}>3. Monto y Simulador de Pasarela de Pago</h2>
+      <h2 className={styles.sectionTitle}>
+        {isFlowMock
+          ? '3. Monto y Simulador de Pasarela de Pago'
+          : '3. Modalidad y Pago Seguro con Flow'}
+      </h2>
       <p className={styles.sectionSubtitle}>
-        Revisa el detalle de tu estadía, selecciona tu modalidad de pago y confirma mediante la
-        pasarela simulada Flow / Webpay.
+        {isFlowMock
+          ? 'Revisa el detalle de tu estadía, selecciona tu modalidad de pago y confirma mediante la pasarela simulada Flow / Webpay.'
+          : 'Revisa el detalle de tu estadía, elige abono o pago total y continúa a la pasarela segura de Flow para completar tu compra.'}
       </p>
 
       {errorState && (
@@ -224,76 +240,93 @@ export function StepPayment({
             </div>
           </div>
 
-          <div className={styles.subBox}>
-            <div className={styles.subBoxTitle}>Pasarela de Pago Simulada (Flow / Webpay)</div>
-            <div className={styles.optionGroup}>
-              {PAYMENT_METHODS.map((pm) => (
+          {isFlowMock ? (
+            <div className={styles.subBox}>
+              <div className={styles.subBoxTitle}>Pasarela de Pago Simulada (Flow / Webpay)</div>
+              <div className={styles.optionGroup}>
+                {PAYMENT_METHODS.map((pm) => (
+                  <label
+                    key={pm.id}
+                    className={`${styles.radioCard} ${
+                      methodDetail === pm.id ? styles.radioCardSelected : ''
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="methodDetail"
+                      value={pm.id}
+                      checked={methodDetail === pm.id}
+                      onChange={() => setMethodDetail(pm.id)}
+                    />
+                    <div>
+                      <span className={styles.radioCardTitle}>{pm.title}</span>
+                      <span className={styles.radioCardDesc}>{pm.desc}</span>
+                    </div>
+                  </label>
+                ))}
+              </div>
+
+              <div className={styles.subBoxTitle} style={{ marginTop: 14 }}>
+                Resultado de Simulación
+              </div>
+              <div className={styles.optionGroup} style={{ marginBottom: 0 }}>
                 <label
-                  key={pm.id}
                   className={`${styles.radioCard} ${
-                    methodDetail === pm.id ? styles.radioCardSelected : ''
+                    simulationOutcome === 'paid' ? styles.radioCardSelected : ''
                   }`}
                 >
                   <input
                     type="radio"
-                    name="methodDetail"
-                    value={pm.id}
-                    checked={methodDetail === pm.id}
-                    onChange={() => setMethodDetail(pm.id)}
+                    name="simulationOutcome"
+                    value="paid"
+                    checked={simulationOutcome === 'paid'}
+                    onChange={() => setSimulationOutcome('paid')}
                   />
                   <div>
-                    <span className={styles.radioCardTitle}>{pm.title}</span>
-                    <span className={styles.radioCardDesc}>{pm.desc}</span>
+                    <span className={styles.radioCardTitle}>Simular Pago Aprobado</span>
+                    <span className={styles.radioCardDesc}>
+                      Confirma la reserva inmediatamente y envía comprobantes por correo.
+                    </span>
                   </div>
                 </label>
-              ))}
-            </div>
 
-            <div className={styles.subBoxTitle} style={{ marginTop: 14 }}>
-              Resultado de Simulación
+                <label
+                  className={`${styles.radioCard} ${
+                    simulationOutcome === 'rejected' ? styles.radioCardSelected : ''
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="simulationOutcome"
+                    value="rejected"
+                    checked={simulationOutcome === 'rejected'}
+                    onChange={() => setSimulationOutcome('rejected')}
+                  />
+                  <div>
+                    <span className={styles.radioCardTitle}>Simular Pago Rechazado</span>
+                    <span className={styles.radioCardDesc}>
+                      Permite verificar el manejo de rechazo y reintento de pago.
+                    </span>
+                  </div>
+                </label>
+              </div>
             </div>
-            <div className={styles.optionGroup} style={{ marginBottom: 0 }}>
-              <label
-                className={`${styles.radioCard} ${
-                  simulationOutcome === 'paid' ? styles.radioCardSelected : ''
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="simulationOutcome"
-                  value="paid"
-                  checked={simulationOutcome === 'paid'}
-                  onChange={() => setSimulationOutcome('paid')}
-                />
-                <div>
-                  <span className={styles.radioCardTitle}>Simular Pago Aprobado</span>
-                  <span className={styles.radioCardDesc}>
-                    Confirma la reserva inmediatamente y envía comprobantes por correo.
-                  </span>
-                </div>
-              </label>
-
-              <label
-                className={`${styles.radioCard} ${
-                  simulationOutcome === 'rejected' ? styles.radioCardSelected : ''
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="simulationOutcome"
-                  value="rejected"
-                  checked={simulationOutcome === 'rejected'}
-                  onChange={() => setSimulationOutcome('rejected')}
-                />
-                <div>
-                  <span className={styles.radioCardTitle}>Simular Pago Rechazado</span>
-                  <span className={styles.radioCardDesc}>
-                    Permite verificar el manejo de rechazo y reintento de pago.
-                  </span>
-                </div>
-              </label>
+          ) : (
+            <div className={styles.subBox}>
+              <div className={styles.subBoxTitle}>
+                Pasarela Flow (
+                {flowEnvironment === 'sandbox' ? 'Entorno de Pruebas Sandbox' : 'Pago Seguro'})
+              </div>
+              <p style={{ margin: '0 0 10px', fontSize: '0.92rem', color: 'var(--text-muted)' }}>
+                Al continuar serás redirigido de forma segura a Flow para pagar mediante Webpay
+                Plus, tarjetas de débito o crédito, transferencia Khipu o prepago Mach.
+              </p>
+              <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+                Al finalizar el pago regresarás automáticamente a{' '}
+                <strong>/reserva/:codigo</strong> para ver tu comprobante confirmado.
+              </p>
             </div>
-          </div>
+          )}
 
           <div className={styles.quoteBox}>
             <div className={styles.quoteRow}>
@@ -324,11 +357,17 @@ export function StepPayment({
           disabled={processing}
           onClick={handlePayClick}
         >
-          {processing
-            ? 'Procesando pago...'
-            : errorState?.type === 'rejected'
-            ? `Reintentar Pago ${formatCLP(amountDueNow, true)}`
-            : `Pagar ${formatCLP(amountDueNow, true)}`}
+          {isFlowMock
+            ? processing
+              ? 'Procesando pago...'
+              : errorState?.type === 'rejected'
+                ? `Reintentar Pago ${formatCLP(amountDueNow, true)}`
+                : `Pagar ${formatCLP(amountDueNow, true)}`
+            : redirecting
+              ? 'Redirigiendo a Flow...'
+              : processing
+                ? 'Creando orden en Flow...'
+                : `Ir a pagar ${formatCLP(amountDueNow, true)} en Flow`}
         </button>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import { mockApi, resetMockStore } from '@/api/mockApi';
 import { BookingStatusPage } from '@/pages/BookingStatusPage';
+import { isTrustedFlowRedirectUrl } from '@/utils/flowUrl';
 
 function LocationProbe() {
   const location = useLocation();
@@ -85,5 +86,17 @@ describe('BookingStatusPage (sesión segura por cookie y URL relativa)', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/Reserva no encontrada|enlace de acceso no es válido/i);
     expect(screen.queryByTestId('booking-code')).not.toBeInTheDocument();
+  });
+
+  it('valida estrictamente URLs de redirección Flow HTTPS permitidas y rechaza hosts no confiables', () => {
+    expect(isTrustedFlowRedirectUrl('https://sandbox.flow.cl/app/web/pay.php?token=abc')).toBe(
+      true
+    );
+    expect(isTrustedFlowRedirectUrl('https://www.flow.cl/app/web/pay.php?token=abc')).toBe(true);
+    expect(isTrustedFlowRedirectUrl('http://sandbox.flow.cl/app/web/pay.php?token=abc')).toBe(
+      false
+    );
+    expect(isTrustedFlowRedirectUrl('https://evil.example/pay?token=abc')).toBe(false);
+    expect(isTrustedFlowRedirectUrl('javascript:alert(1)')).toBe(false);
   });
 });

@@ -447,6 +447,7 @@ export async function processFlowToken(flowToken, source = 'webhook') {
     idempotent: Boolean(txOutcome.idempotent),
     result: txOutcome.result,
     booking: formatBookingDetailResponse(relations, settings),
+    accessTokenHash: relations.booking.access_token_hash,
     ...(freshAccessToken ? { accessToken: freshAccessToken } : {}),
     payment: formatPaymentSummary(targetPayment),
     emails,
