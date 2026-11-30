@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -5,8 +6,18 @@ import { z } from 'zod';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const serverRoot = path.resolve(__dirname, '../..');
+const repoRoot = path.resolve(serverRoot, '..');
 
-dotenv.config({ path: path.join(serverRoot, '.env') });
+for (const envPath of [
+  path.join(serverRoot, '.env.local'),
+  path.join(repoRoot, '.env.local'),
+  path.join(serverRoot, '.env'),
+  path.join(repoRoot, '.env'),
+]) {
+  if (fs.existsSync(envPath)) {
+    dotenv.config({ path: envPath });
+  }
+}
 
 const boolFromEnv = (defaultValue) =>
   z.preprocess((val) => {
@@ -26,6 +37,20 @@ export function isNeonUrl(url) {
 
 function shouldEnableSslByUrl(databaseUrl) {
   return /neon\.tech|sslmode=(require|verify-ca|verify-full)/i.test(String(databaseUrl || ''));
+}
+
+function isLocalHost(host) {
+  const clean = String(host || '').trim().toLowerCase();
+  return ['localhost', '127.0.0.1', '::1', 'mailpit'].includes(clean);
+}
+
+function normalizeHttpsOrigin(hostOrUrl) {
+  const cleaned = String(hostOrUrl || '').trim().replace(/\/+$/, '');
+  if (!cleaned) return null;
+  if (/^https?:\/\//i.test(cleaned)) {
+    return cleaned;
+  }
+  return `https://${cleaned}`;
 }
 
 export function parseEnv(rawEnv = process.env) {
@@ -48,6 +73,20 @@ export function parseEnv(rawEnv = process.env) {
   const sslDefault = shouldEnableSslByUrl(primaryDatabaseUrl);
   const defaultPoolMax = isProd || isNeon || isVercel ? 5 : 10;
   const defaultCacheTtlMs = isTest ? 0 : 300_000;
+  const resolvedSmtpHost = emptyToUndefined(rawEnv.SMTP_HOST) || 'localhost';
+  const defaultSmtpRequireTls = isProd && !isLocalHost(resolvedSmtpHost);
+
+  const vercelProdOrigin = normalizeHttpsOrigin(rawEnv.VERCEL_PROJECT_PRODUCTION_URL);
+  const vercelPreviewOrigin = normalizeHttpsOrigin(rawEnv.VERCEL_URL);
+  const vercelFallbackOrigin = vercelProdOrigin || vercelPreviewOrigin;
+
+  const clientPublicUrlInput =
+    emptyToUndefined(rawEnv.CLIENT_PUBLIC_URL) ||
+    (isVercel && vercelFallbackOrigin ? vercelFallbackOrigin : 'http://localhost:5173');
+
+  const apiPublicUrlInput =
+    emptyToUndefined(rawEnv.API_PUBLIC_URL) ||
+    (isVercel && vercelFallbackOrigin ? vercelFallbackOrigin : 'http://localhost:4000');
 
   const schema = z
     .object({
@@ -58,10 +97,20 @@ export function parseEnv(rawEnv = process.env) {
         .enum(['fatal', 'error', 'warn', 'info', 'debug', 'silent'])
         .default(isTest ? 'silent' : 'info'),
 
+      FORCE_HTTPS: boolFromEnv(isProd),
+      HSTS_MAX_AGE: z.preprocess(
+        emptyToUndefined,
+        z.coerce.number().int().min(0).max(63072000).default(31536000)
+      ),
+      TLS_CERT_PATH: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+      TLS_KEY_PATH: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+
       DATABASE_URL: z.string().min(1).default(primaryDatabaseUrl),
       DATABASE_URL_UNPOOLED: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
       DATABASE_URL_TEST: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
       DATABASE_SSL: boolFromEnv(sslDefault),
+      DATABASE_SSL_REJECT_UNAUTHORIZED: boolFromEnv(true),
+      DATABASE_SSL_CA: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
       DATABASE_POOL_MAX: z.preprocess(
         emptyToUndefined,
         z.coerce.number().int().min(1).max(50).default(defaultPoolMax)
@@ -88,8 +137,8 @@ export function parseEnv(rawEnv = process.env) {
         z.coerce.number().int().min(0).max(3600000).default(defaultCacheTtlMs)
       ),
 
-      CLIENT_PUBLIC_URL: z.string().url().default('http://localhost:5173'),
-      API_PUBLIC_URL: z.string().url().default('http://localhost:4000'),
+      CLIENT_PUBLIC_URL: z.string().url().default(clientPublicUrlInput),
+      API_PUBLIC_URL: z.string().url().default(apiPublicUrlInput),
       CORS_ORIGINS: z.string().default('http://localhost:5173'),
 
       FLOW_API_URL: z.string().url().default('https://sandbox.flow.cl/api'),
@@ -99,9 +148,11 @@ export function parseEnv(rawEnv = process.env) {
       FLOW_PAYMENT_METHOD: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).default(9)),
 
       SMTP_MODE: z.enum(['smtp', 'json']).default(isTest ? 'json' : 'smtp'),
-      SMTP_HOST: z.string().min(1).default('localhost'),
+      SMTP_HOST: z.string().min(1).default(resolvedSmtpHost),
       SMTP_PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(1025)),
       SMTP_SECURE: boolFromEnv(false),
+      SMTP_REQUIRE_TLS: boolFromEnv(defaultSmtpRequireTls),
+      SMTP_TLS_REJECT_UNAUTHORIZED: boolFromEnv(true),
       SMTP_USER: z.string().default(''),
       SMTP_PASS: z.string().default(''),
       MAIL_FROM: z
@@ -132,6 +183,26 @@ export function parseEnv(rawEnv = process.env) {
           message: 'FLOW_MOCK=true está prohibido cuando NODE_ENV=production.',
         });
       }
+
+      if (data.NODE_ENV === 'production' && data.FORCE_HTTPS) {
+        for (const key of ['CLIENT_PUBLIC_URL', 'API_PUBLIC_URL', 'FLOW_API_URL']) {
+          if (!String(data[key] || '').startsWith('https://')) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: [key],
+              message: `${key} debe usar https:// en producción cuando FORCE_HTTPS=true.`,
+            });
+          }
+        }
+      }
+
+      if (Boolean(data.TLS_CERT_PATH) !== Boolean(data.TLS_KEY_PATH)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [data.TLS_CERT_PATH ? 'TLS_KEY_PATH' : 'TLS_CERT_PATH'],
+          message: 'TLS_CERT_PATH y TLS_KEY_PATH deben definirse juntos.',
+        });
+      }
     });
 
   const result = schema.safeParse({
@@ -139,6 +210,8 @@ export function parseEnv(rawEnv = process.env) {
     NODE_ENV: nodeEnv,
     DATABASE_URL: primaryDatabaseUrl,
     DATABASE_URL_UNPOOLED: unpooledDatabaseUrl,
+    CLIENT_PUBLIC_URL: clientPublicUrlInput,
+    API_PUBLIC_URL: apiPublicUrlInput,
   });
 
   if (!result.success) {
@@ -149,18 +222,27 @@ export function parseEnv(rawEnv = process.env) {
   }
 
   const parsed = result.data;
+  const normalizedClientUrl = parsed.CLIENT_PUBLIC_URL.replace(/\/+$/, '');
   const corsOrigins = parsed.CORS_ORIGINS.split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
+
+  if (isVercel) {
+    for (const candidate of [normalizedClientUrl, vercelPreviewOrigin, vercelProdOrigin]) {
+      if (candidate) {
+        corsOrigins.push(candidate);
+      }
+    }
+  }
 
   return {
     ...parsed,
     IS_NEON: isNeon,
     IS_VERCEL: isVercel,
-    CLIENT_PUBLIC_URL: parsed.CLIENT_PUBLIC_URL.replace(/\/+$/, ''),
+    CLIENT_PUBLIC_URL: normalizedClientUrl,
     API_PUBLIC_URL: parsed.API_PUBLIC_URL.replace(/\/+$/, ''),
     FLOW_API_URL: parsed.FLOW_API_URL.replace(/\/+$/, ''),
-    CORS_ORIGINS_LIST: corsOrigins,
+    CORS_ORIGINS_LIST: Array.from(new Set(corsOrigins)),
     SEED_ADMIN_EMAILS_LIST: parsed.SEED_ADMIN_EMAILS.split(',')
       .map((email) => email.trim().toLowerCase())
       .filter(Boolean),

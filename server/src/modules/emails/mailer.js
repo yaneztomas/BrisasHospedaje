@@ -17,6 +17,20 @@ export function createMailer(config = env) {
     socketTimeout: 10_000,
   };
 
+  if (config.SMTP_REQUIRE_TLS) {
+    transportOptions.requireTLS = true;
+  }
+
+  if (config.SMTP_SECURE || config.SMTP_REQUIRE_TLS) {
+    transportOptions.tls = {
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized:
+        typeof config.SMTP_TLS_REJECT_UNAUTHORIZED === 'boolean'
+          ? config.SMTP_TLS_REJECT_UNAUTHORIZED
+          : true,
+    };
+  }
+
   if (config.SMTP_USER && config.SMTP_PASS) {
     transportOptions.auth = {
       user: config.SMTP_USER,

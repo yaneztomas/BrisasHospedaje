@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { attachDatabasePool } from '@vercel/functions';
 import pg from 'pg';
@@ -40,14 +41,43 @@ export function isPooledConnectionString(url) {
   return /-pooler\.|pgbouncer=true/i.test(String(url || ''));
 }
 
-export function resolveSslConfig(url, explicitSsl) {
-  if (typeof explicitSsl === 'boolean') {
-    return explicitSsl ? { rejectUnauthorized: false } : false;
+export function loadDatabaseCa(caValue) {
+  if (!caValue) {
+    return undefined;
   }
-  if (/neon\.tech|sslmode=(require|verify-ca|verify-full)/i.test(String(url || ''))) {
-    return { rejectUnauthorized: false };
+  const text = String(caValue).trim();
+  if (!text) {
+    return undefined;
   }
-  return false;
+  if (text.includes('-----BEGIN')) {
+    return text.replace(/\\n/g, '\n');
+  }
+  return fs.readFileSync(text, 'utf8');
+}
+
+export function resolveSslConfig(url, explicitSsl, options = {}) {
+  const sslEnabled =
+    typeof explicitSsl === 'boolean'
+      ? explicitSsl
+      : /neon\.tech|sslmode=(require|verify-ca|verify-full)/i.test(String(url || ''));
+
+  if (!sslEnabled) {
+    return false;
+  }
+
+  const rejectUnauthorized =
+    typeof options.rejectUnauthorized === 'boolean' ? options.rejectUnauthorized : true;
+
+  const sslConfig = {
+    rejectUnauthorized,
+    minVersion: 'TLSv1.2',
+  };
+
+  if (options.ca) {
+    sslConfig.ca = options.ca;
+  }
+
+  return sslConfig;
 }
 
 export function isTransientDbError(err) {
@@ -75,7 +105,10 @@ function buildPoolConfig({ direct = false } = {}) {
   const connectionString = getDatabaseUrl({ direct });
   return {
     connectionString,
-    ssl: resolveSslConfig(connectionString, direct ? undefined : env.DATABASE_SSL),
+    ssl: resolveSslConfig(connectionString, direct ? undefined : env.DATABASE_SSL, {
+      rejectUnauthorized: env.DATABASE_SSL_REJECT_UNAUTHORIZED,
+      ca: loadDatabaseCa(env.DATABASE_SSL_CA),
+    }),
     max: direct ? 2 : env.DATABASE_POOL_MAX,
     idleTimeoutMillis: env.DATABASE_POOL_IDLE_MS,
     connectionTimeoutMillis: env.DATABASE_CONNECT_TIMEOUT_MS,

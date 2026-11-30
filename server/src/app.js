@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env.js';
+import { createEnforceHttpsMiddleware } from './middleware/enforceHttps.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './middleware/notFound.js';
 import { requestId } from './middleware/requestId.js';
@@ -18,6 +19,16 @@ export function createApp() {
 
   app.set('trust proxy', 1);
   app.use(requestId);
+  app.use(createEnforceHttpsMiddleware(env));
+
+  const hstsConfig =
+    env.FORCE_HTTPS || env.NODE_ENV === 'production'
+      ? {
+          maxAge: env.HSTS_MAX_AGE,
+          includeSubDomains: true,
+          preload: true,
+        }
+      : false;
 
   app.use(
     helmet({
@@ -29,6 +40,8 @@ export function createApp() {
         },
       },
       crossOriginResourcePolicy: { policy: 'cross-origin' },
+      hsts: hstsConfig,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     })
   );
 

@@ -35,6 +35,8 @@ test('parseEnv auto-configures Neon URLs, SSL, unpooled URL and free-tier pool d
   const neonEnv = parseEnv({
     NODE_ENV: 'production',
     FLOW_MOCK: 'false',
+    CLIENT_PUBLIC_URL: 'https://brisas.vercel.app',
+    API_PUBLIC_URL: 'https://brisas.vercel.app',
     POSTGRES_URL: 'postgres://user:pass@ep-green-wave-123-pooler.us-east-2.aws.neon.tech/neondb',
     POSTGRES_URL_NON_POOLING: 'postgres://user:pass@ep-green-wave-123.us-east-2.aws.neon.tech/neondb',
   });
@@ -42,6 +44,7 @@ test('parseEnv auto-configures Neon URLs, SSL, unpooled URL and free-tier pool d
   assert.equal(isNeonUrl(neonEnv.DATABASE_URL), true);
   assert.equal(neonEnv.IS_NEON, true);
   assert.equal(neonEnv.DATABASE_SSL, true);
+  assert.equal(neonEnv.FORCE_HTTPS, true);
   assert.equal(neonEnv.DATABASE_POOL_MAX, 5);
   assert.equal(neonEnv.DATABASE_POOL_IDLE_MS, 10000);
   assert.equal(neonEnv.DATABASE_CONNECT_TIMEOUT_MS, 15000);
@@ -52,7 +55,10 @@ test('parseEnv auto-configures Neon URLs, SSL, unpooled URL and free-tier pool d
   );
   assert.equal(isPooledConnectionString(neonEnv.DATABASE_URL), true);
   assert.equal(isNeonConnectionString(neonEnv.DATABASE_URL_UNPOOLED), true);
-  assert.deepEqual(resolveSslConfig(neonEnv.DATABASE_URL), { rejectUnauthorized: false });
+  assert.deepEqual(resolveSslConfig(neonEnv.DATABASE_URL), {
+    rejectUnauthorized: true,
+    minVersion: 'TLSv1.2',
+  });
 
   const localEnv = parseEnv({
     NODE_ENV: 'development',

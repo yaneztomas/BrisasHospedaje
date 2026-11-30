@@ -9,6 +9,7 @@
     "start": "node src/index.js",
     "db:migrate": "node db/migrate.js",
     "db:seed": "node db/seed.js",
+    "db:check": "node db/checkNeon.js",
     "test": "node --test"
   },
   "dependencies": {

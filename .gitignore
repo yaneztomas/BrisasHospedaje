@@ -3,10 +3,13 @@ dist/
 client/dist/
 server/dist/
 
+.vercel/
 .env
 .env.local
 server/.env
+server/.env.local
 client/.env
+client/.env.local
 
 .idea/
 .vscode/
