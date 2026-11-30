@@ -223,3 +223,25 @@ test('parseEnv auto-derives HTTPS public URLs and deduplicated CORS origins on V
   assert.ok(vercelEnv.CORS_ORIGINS_LIST.includes('https://brisas-quisquenas.vercel.app'));
   assert.ok(vercelEnv.CORS_ORIGINS_LIST.includes('https://brisas-preview-123.vercel.app'));
 });
+
+test('parseEnv and resolveSslConfig keep TLS enforced on Neon URLs even when DATABASE_SSL is false locally', () => {
+  const mixedLocalEnv = parseEnv({
+    NODE_ENV: 'development',
+    DATABASE_URL:
+      'postgres://u:p@ep-cool-pooler.sa-east-1.aws.neon.tech/neondb?sslmode=require',
+    DATABASE_SSL: 'false',
+  });
+
+  assert.equal(mixedLocalEnv.IS_NEON, true);
+  assert.equal(mixedLocalEnv.DATABASE_SSL, true);
+  assert.equal(mixedLocalEnv.HEALTHCHECK_DB_PING, false);
+
+  const neonSsl = resolveSslConfig(
+    'postgres://u:p@ep-cool-pooler.sa-east-1.aws.neon.tech/neondb?sslmode=require',
+    false
+  );
+  assert.deepEqual(neonSsl, {
+    rejectUnauthorized: true,
+    minVersion: 'TLSv1.2',
+  });
+});

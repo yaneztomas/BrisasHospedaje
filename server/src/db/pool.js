@@ -56,10 +56,11 @@ export function loadDatabaseCa(caValue) {
 }
 
 export function resolveSslConfig(url, explicitSsl, options = {}) {
+  const urlRequiresSsl = /neon\.tech|sslmode=(require|verify-ca|verify-full)/i.test(
+    String(url || '')
+  );
   const sslEnabled =
-    typeof explicitSsl === 'boolean'
-      ? explicitSsl
-      : /neon\.tech|sslmode=(require|verify-ca|verify-full)/i.test(String(url || ''));
+    urlRequiresSsl || (typeof explicitSsl === 'boolean' ? explicitSsl : false);
 
   if (!sslEnabled) {
     return false;

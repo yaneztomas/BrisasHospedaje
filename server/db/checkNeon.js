@@ -1,4 +1,3 @@
-import { env } from '../src/config/env.js';
 import {
   closePool,
   getDatabaseUrl,
@@ -17,34 +16,48 @@ function getSafeHost(connectionString) {
 }
 
 async function inspectChannel(label, pool, connectionString) {
-  const { rows: metaRows } = await pool.query(
-    'SELECT version() AS version, current_database() AS database_name'
-  );
-
-  let sslInfo = { ssl: Boolean(env.DATABASE_SSL), tlsVersion: null };
+  const client = await pool.connect();
   try {
-    const { rows: sslRows } = await pool.query(
-      'SELECT ssl, version AS tls_version FROM pg_stat_ssl WHERE pid = pg_backend_pid()'
-    );
-    if (sslRows.length > 0) {
-      sslInfo = {
-        ssl: Boolean(sslRows[0].ssl),
-        tlsVersion: sslRows[0].tls_version || null,
-      };
-    }
-  } catch {
-  }
+    const stream = client.connection?.stream;
+    const socketEncrypted = Boolean(stream?.encrypted);
+    const socketAuthorized = typeof stream?.authorized === 'boolean' ? stream.authorized : null;
+    const socketProtocol = typeof stream?.getProtocol === 'function' ? stream.getProtocol() : null;
+    const socketCipher =
+      typeof stream?.getCipher === 'function' ? stream.getCipher()?.name || null : null;
 
-  return {
-    channel: label,
-    host: getSafeHost(connectionString),
-    database: metaRows[0]?.database_name || null,
-    isNeon: isNeonConnectionString(connectionString),
-    isPooled: isPooledConnectionString(connectionString),
-    sslActive: sslInfo.ssl,
-    tlsVersion: sslInfo.tlsVersion,
-    serverVersion: String(metaRows[0]?.version || '').split(',')[0],
-  };
+    const { rows: metaRows } = await client.query(
+      'SELECT version() AS version, current_database() AS database_name'
+    );
+
+    let pgStatSsl = { ssl: false, tlsVersion: null };
+    try {
+      const { rows: sslRows } = await client.query(
+        'SELECT ssl, version AS tls_version FROM pg_stat_ssl WHERE pid = pg_backend_pid()'
+      );
+      if (sslRows.length > 0) {
+        pgStatSsl = {
+          ssl: Boolean(sslRows[0].ssl),
+          tlsVersion: sslRows[0].tls_version || null,
+        };
+      }
+    } catch {
+    }
+
+    return {
+      channel: label,
+      host: getSafeHost(connectionString),
+      database: metaRows[0]?.database_name || null,
+      isNeon: isNeonConnectionString(connectionString),
+      isPooled: isPooledConnectionString(connectionString),
+      sslActive: Boolean(socketEncrypted || pgStatSsl.ssl),
+      tlsAuthorized: socketAuthorized,
+      tlsVersion: socketProtocol || pgStatSsl.tlsVersion || null,
+      tlsCipher: socketCipher,
+      serverVersion: String(metaRows[0]?.version || '').split(',')[0],
+    };
+  } finally {
+    client.release();
+  }
 }
 
 async function main() {

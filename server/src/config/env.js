@@ -222,6 +222,8 @@ export function parseEnv(rawEnv = process.env) {
   }
 
   const parsed = result.data;
+  const resolvedDatabaseSsl =
+    isNeon || shouldEnableSslByUrl(primaryDatabaseUrl) ? true : parsed.DATABASE_SSL;
   const normalizedClientUrl = parsed.CLIENT_PUBLIC_URL.replace(/\/+$/, '');
   const corsOrigins = parsed.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
@@ -237,6 +239,7 @@ export function parseEnv(rawEnv = process.env) {
 
   return {
     ...parsed,
+    DATABASE_SSL: resolvedDatabaseSsl,
     IS_NEON: isNeon,
     IS_VERCEL: isVercel,
     CLIENT_PUBLIC_URL: normalizedClientUrl,
