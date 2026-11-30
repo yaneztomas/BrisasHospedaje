@@ -1,0 +1,88 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: brisas_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: brisas
+      POSTGRES_PASSWORD: brisas
+      POSTGRES_DB: brisas
+      TZ: America/Santiago
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U brisas -d brisas"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: brisas_mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: brisas_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      NODE_ENV: development
+      PORT: "4000"
+      TZ: America/Santiago
+      DATABASE_URL: postgres://brisas:brisas@db:5432/brisas
+      DATABASE_SSL: "false"
+      CLIENT_PUBLIC_URL: http://localhost:5173
+      API_PUBLIC_URL: http://localhost:4000
+      CORS_ORIGINS: http://localhost:5173
+      FLOW_API_URL: https://sandbox.flow.cl/api
+      FLOW_API_KEY: demo-key
+      FLOW_SECRET_KEY: demo-secret-key-min-16
+      FLOW_MOCK: "true"
+      SMTP_MODE: smtp
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      MAIL_FROM: "Cabañas Brisas Quisqueñas <riquelmeana214@gmail.com>"
+      OWNER_NOTIFICATION_EMAIL: riquelmeana214@gmail.com
+      EMAIL_ENABLED: "true"
+      WHATSAPP_VERIFY_TOKEN: brisas-whatsapp-verify-token
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:4000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  web:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_USE_MOCKS: "false"
+        VITE_ALLOW_LOCAL_FALLBACK: "false"
+        VITE_WHATSAPP_NUMBER: "56962505955"
+    container_name: brisas_web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+
+volumes:
+  pgdata:

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+client/dist/
+server/dist/
+
+.env
+.env.local
+server/.env
+client/.env
+
+.idea/
+.vscode/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

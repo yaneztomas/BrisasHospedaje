@@ -1,0 +1,120 @@
+.amenities-section {
+  padding: 100px 0;
+  background: var(--ocean-dark);
+  color: var(--white);
+  position: relative;
+  overflow: hidden;
+}
+
+.amenities-section::before {
+  content: '';
+  position: absolute;
+  top: -150px;
+  right: -150px;
+  width: 450px;
+  height: 450px;
+  background: radial-gradient(circle, rgba(78, 168, 222, 0.15) 0%, transparent 70%);
+}
+
+.amenities-section .section-header h2 {
+  color: var(--white);
+}
+
+.amenities-section .section-subtitle {
+  color: rgba(255, 255, 255, 0.7);
+}
+.services-carousel-wrapper {
+  position: relative;
+  margin: 0 auto;
+  padding: 0 10px;
+}
+.services-carousel-track {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 12px 6px 24px 6px;
+  cursor: grab;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.services-carousel-track.grabbing {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  user-select: none;
+}
+
+.services-carousel-track::-webkit-scrollbar {
+  display: none;
+}
+.carousel-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 50px;
+  height: 50px;
+  border-radius: var(--radius-full);
+  background: rgba(15, 44, 66, 0.9);
+  border: 1.5px solid rgba(233, 196, 106, 0.4);
+  color: var(--sand-gold);
+  font-size: 1.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  transition: all var(--transition-fast);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.carousel-nav-btn:hover {
+  background: var(--sand-gold);
+  color: var(--ocean-dark);
+  transform: translateY(-50%) scale(1.1);
+  box-shadow: 0 8px 25px rgba(233, 196, 106, 0.4);
+}
+
+.carousel-nav-btn.prev {
+  left: -22px;
+}
+
+.carousel-nav-btn.next {
+  right: -22px;
+}
+.carousel-dots-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.carousel-dot {
+  width: 10px;
+  height: 10px;
+  border: none;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.carousel-dot.active {
+  width: 28px;
+  background: var(--sand-gold);
+}
+
+@media (max-width: 768px) {
+  .carousel-nav-btn.prev {
+    left: -10px;
+  }
+
+  .carousel-nav-btn.next {
+    right: -10px;
+  }
+}

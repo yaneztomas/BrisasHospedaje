@@ -1,0 +1,120 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const serverRoot = path.resolve(__dirname, '../..');
+
+dotenv.config({ path: path.join(serverRoot, '.env') });
+
+const boolFromEnv = (defaultValue) =>
+  z.preprocess((val) => {
+    if (val === undefined || val === '') return defaultValue;
+    if (typeof val === 'boolean') return val;
+    const normalized = String(val).trim().toLowerCase();
+    if (['true', '1', 'yes', 'si'].includes(normalized)) return true;
+    if (['false', '0', 'no'].includes(normalized)) return false;
+    return val;
+  }, z.boolean());
+
+const emptyToUndefined = (val) => (val === '' || val === null ? undefined : val);
+
+export function parseEnv(rawEnv = process.env) {
+  const nodeEnv = rawEnv.NODE_ENV || 'development';
+  const isProd = nodeEnv === 'production';
+  const isTest = nodeEnv === 'test';
+
+  const schema = z
+    .object({
+      NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+      PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+      TZ: z.string().min(1).default('America/Santiago'),
+      LOG_LEVEL: z
+        .enum(['fatal', 'error', 'warn', 'info', 'debug', 'silent'])
+        .default(isTest ? 'silent' : 'info'),
+
+      DATABASE_URL: z
+        .string()
+        .min(1)
+        .default('postgres://brisas:brisas@localhost:5432/brisas'),
+      DATABASE_URL_TEST: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+      DATABASE_SSL: boolFromEnv(false),
+      DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+
+      CLIENT_PUBLIC_URL: z.string().url().default('http://localhost:5173'),
+      API_PUBLIC_URL: z.string().url().default('http://localhost:4000'),
+      CORS_ORIGINS: z.string().default('http://localhost:5173'),
+
+      FLOW_API_URL: z.string().url().default('https://sandbox.flow.cl/api'),
+      FLOW_API_KEY: z.string().min(1).default('demo-key'),
+      FLOW_SECRET_KEY: z.string().min(8).default('demo-secret-key-min-16'),
+      FLOW_MOCK: boolFromEnv(!isProd),
+      FLOW_PAYMENT_METHOD: z.coerce.number().int().min(1).default(9),
+
+      SMTP_MODE: z.enum(['smtp', 'json']).default(isTest ? 'json' : 'smtp'),
+      SMTP_HOST: z.string().min(1).default('localhost'),
+      SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+      SMTP_SECURE: boolFromEnv(false),
+      SMTP_USER: z.string().default(''),
+      SMTP_PASS: z.string().default(''),
+      MAIL_FROM: z
+        .string()
+        .min(3)
+        .default('Cabañas Brisas Quisqueñas <riquelmeana214@gmail.com>'),
+      OWNER_NOTIFICATION_EMAIL: z
+        .string()
+        .email()
+        .default('riquelmeana214@gmail.com'),
+      EMAIL_ENABLED: boolFromEnv(true),
+
+      SEED_ADMIN_EMAILS: z.string().default('riquelmeana214@gmail.com'),
+      CRON_SECRET: z.string().min(1).default('dev-cron-secret'),
+
+      WHATSAPP_VERIFY_TOKEN: z.preprocess(
+        emptyToUndefined,
+        z.string().min(1).default('brisas-whatsapp-verify-token')
+      ),
+      WHATSAPP_ACCESS_TOKEN: z.string().default(''),
+      WHATSAPP_PHONE_NUMBER_ID: z.string().default(''),
+    })
+    .superRefine((data, ctx) => {
+      if (data.NODE_ENV === 'production' && data.FLOW_MOCK) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['FLOW_MOCK'],
+          message: 'FLOW_MOCK=true está prohibido cuando NODE_ENV=production.',
+        });
+      }
+    });
+
+  const result = schema.safeParse({
+    ...rawEnv,
+    NODE_ENV: nodeEnv,
+  });
+
+  if (!result.success) {
+    const details = result.error.issues
+      .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Variables de entorno inválidas: ${details}`);
+  }
+
+  const parsed = result.data;
+  const corsOrigins = parsed.CORS_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  return {
+    ...parsed,
+    CLIENT_PUBLIC_URL: parsed.CLIENT_PUBLIC_URL.replace(/\/+$/, ''),
+    API_PUBLIC_URL: parsed.API_PUBLIC_URL.replace(/\/+$/, ''),
+    FLOW_API_URL: parsed.FLOW_API_URL.replace(/\/+$/, ''),
+    CORS_ORIGINS_LIST: corsOrigins,
+    SEED_ADMIN_EMAILS_LIST: parsed.SEED_ADMIN_EMAILS.split(',')
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean),
+  };
+}
+
+export const env = parseEnv(process.env);

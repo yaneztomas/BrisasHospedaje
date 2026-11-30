@@ -1,0 +1,66 @@
+.cabana-specs-box {
+  background: #f4f9fc;
+  border: 1px solid #dbebf4;
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
+  margin: 14px 0 0 0;
+}
+
+.specs-box-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #dbebf4;
+  padding-bottom: 8px;
+}
+
+.specs-box-title {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--ocean-deep);
+}
+
+.specs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px 12px;
+}
+
+.spec-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 7px 10px;
+  background: #ffffff;
+  border: 1px solid #e2eff6;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(15, 44, 66, 0.03);
+}
+
+.spec-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--ocean-cyan);
+  font-weight: 700;
+  margin-bottom: 1px;
+}
+
+.spec-value {
+  font-size: 0.88rem;
+  color: var(--ocean-dark);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 768px) {
+  .specs-grid {
+    grid-template-columns: 1fr;
+  }
+}

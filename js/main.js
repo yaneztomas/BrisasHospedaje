@@ -1,9 +1,4 @@
-/**
- * Cabañas Brisas Quisqueñas - Scripts Principales
- */
-
 document.addEventListener('DOMContentLoaded', () => {
-  // 1. Efecto Navbar en Scroll
   const navbar = document.getElementById('navbar');
   const handleScroll = () => {
     if (window.scrollY > 40) {
@@ -15,7 +10,6 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('scroll', handleScroll, { passive: true });
   handleScroll();
 
-  // 2. Menú móvil (Toggle)
   const navToggle = document.getElementById('navToggle');
   const navLinks = document.getElementById('navLinks');
   if (navToggle && navLinks) {
@@ -24,7 +18,6 @@ document.addEventListener('DOMContentLoaded', () => {
       navToggle.classList.toggle('open');
     });
 
-    // Cerrar al pulsar un enlace
     navLinks.querySelectorAll('a').forEach(link => {
       link.addEventListener('click', () => {
         navLinks.classList.remove('active');
@@ -33,7 +26,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 3. Scroll suave entre secciones y selección de cabaña
   document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     anchor.addEventListener('click', function (e) {
       const targetId = this.getAttribute('href');
@@ -42,7 +34,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (targetElement) {
         e.preventDefault();
 
-        // Si el botón tiene data-cabana, preseleccionamos la opción en el formulario
         const cabanaName = this.getAttribute('data-cabana');
         const cabanaSelect = document.getElementById('cabanaSelect');
         if (cabanaName && cabanaSelect) {
@@ -59,7 +50,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // 4. Animaciones de entrada al hacer scroll (Intersection Observer)
   const animElements = document.querySelectorAll('.cabana-card, .casa-card-showcase, .amenity-card, .testimonial-card, .gallery-item, .about-grid');
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver((entries) => {
@@ -77,7 +67,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 5. Gestión del Formulario de Contacto (Redirección a WhatsApp + Confirmación)
   const contactForm = document.getElementById('contactForm');
   if (contactForm) {
     contactForm.addEventListener('submit', function (e) {
@@ -118,7 +107,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 6. Modal / Lightbox Expandible para Fotos de las Cabañas
   const modal = document.getElementById('imageModal');
   const modalImg = document.getElementById('lightboxImage');
   const modalCaption = document.getElementById('lightboxCaption');
@@ -131,7 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
     modalCaption.textContent = captionText || '';
     modal.classList.add('active');
     modal.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden'; // Evita scroll de fondo
+    document.body.style.overflow = 'hidden';
   };
 
   const closeModal = () => {
@@ -141,7 +129,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.style.overflow = '';
   };
 
-  // Activar en todos los triggers de fotos
   document.querySelectorAll('.zoom-trigger').forEach(trigger => {
     trigger.addEventListener('click', () => {
       const imgSrc = trigger.getAttribute('data-img') || trigger.querySelector('img')?.src;
@@ -153,7 +140,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (modalClose) modalClose.addEventListener('click', closeModal);
   if (modalOverlay) modalOverlay.addEventListener('click', closeModal);
 
-  // 7. Carrusel de Servicios con Flechas, Dots y Bucle Continuo (Sin Bloqueos)
   const servTrack = document.getElementById('servTrack');
   const servPrevBtn = document.getElementById('servPrevBtn');
   const servNextBtn = document.getElementById('servNextBtn');
@@ -167,7 +153,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return card ? card.offsetWidth + 18 : 360;
     };
 
-    // Actualización precisa de los dots según el avance real del scroll
     const updateDots = () => {
       if (!servDotsWrap) return;
       const dots = servDotsWrap.querySelectorAll('.carousel-dot');
@@ -187,7 +172,6 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     };
 
-    // Generar dots interactivos
     if (servDotsWrap) {
       servDotsWrap.innerHTML = '';
       cards.forEach((_, idx) => {
@@ -203,19 +187,16 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // Flecha Siguiente con Bucle Continuo (No se bloquea al llegar al final)
     servNextBtn.addEventListener('click', () => {
       const step = getScrollStep();
       const maxScroll = servTrack.scrollWidth - servTrack.clientWidth;
       if (servTrack.scrollLeft >= maxScroll - 15) {
-        // Al llegar al final, vuelve al inicio fluidamente
         servTrack.scrollTo({ left: 0, behavior: 'smooth' });
       } else {
         servTrack.scrollBy({ left: step, behavior: 'smooth' });
       }
     });
 
-    // Flecha Anterior con Bucle Continuo (Si está al inicio, va al final)
     servPrevBtn.addEventListener('click', () => {
       const step = getScrollStep();
       const maxScroll = servTrack.scrollWidth - servTrack.clientWidth;
@@ -226,7 +207,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    // Desplazamiento arrastrando con el ratón (Mouse Drag / Swipe)
     let isDown = false;
     let startX = 0;
     let startScrollLeft = 0;
@@ -253,7 +233,6 @@ document.addEventListener('DOMContentLoaded', () => {
       servTrack.scrollLeft = startScrollLeft - walk;
     });
 
-    // Sincronizar dots al hacer scroll o redimensionar
     servTrack.addEventListener('scroll', updateDots, { passive: true });
     window.addEventListener('resize', updateDots);
     setTimeout(updateDots, 350);

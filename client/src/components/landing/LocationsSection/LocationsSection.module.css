@@ -1,0 +1,118 @@
+.section {
+  padding: 100px 0;
+  background: linear-gradient(180deg, var(--off-white) 0%, #eef6f9 100%);
+}
+
+.locationsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  align-items: stretch;
+}
+
+.selectionPrompt {
+  text-align: center;
+  margin-top: 28px;
+  color: var(--ocean-mid);
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+.expandedPanel {
+  margin-top: 44px;
+  padding-top: 36px;
+  scroll-margin-top: 96px;
+  border-top: 2px solid rgba(37, 102, 141, 0.16);
+  animation: panelExpandIn 0.35s ease-out;
+}
+
+.expandedHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 32px;
+  background: var(--white);
+  padding: 20px 26px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+.expandedEyebrow {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+  color: var(--terracotta);
+  margin-bottom: 4px;
+}
+
+.expandedTitle {
+  font-size: 1.45rem;
+  color: var(--ocean-dark);
+}
+
+.expandedControls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.switchBtn {
+  background: var(--ocean-mid);
+  color: var(--white);
+  border: none;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 9px 18px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: background var(--transition-fast), transform var(--transition-fast);
+}
+
+.switchBtn:hover {
+  background: var(--ocean-dark);
+  transform: translateY(-1px);
+}
+
+.collapseBtn {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1.5px solid var(--border-subtle);
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.collapseBtn:hover {
+  color: var(--ocean-dark);
+  border-color: var(--ocean-dark);
+}
+
+.unitsList {
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+}
+
+@media (max-width: 768px) {
+  .locationsGrid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .expandedHeader {
+    padding: 18px 20px;
+  }
+
+  .expandedTitle {
+    font-size: 1.25rem;
+  }
+}

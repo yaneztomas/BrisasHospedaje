@@ -1,0 +1,17 @@
+node_modules/
+client/node_modules/
+server/node_modules/
+client/dist/
+.git/
+.idea/
+.vscode/
+*.log
+.env
+server/.env
+client/.env
+legacy/
+index.html
+css/
+js/
+img/
+docs/

@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs>
+    <!-- Gradient for sun rays -->
+    <radialGradient id="sunGlow" cx="50%" cy="35%" r="50%">
+      <stop offset="0%" stop-color="#FFD700" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#FFD700" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Water gradient -->
+    <linearGradient id="waterGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2E86AB"/>
+      <stop offset="100%" stop-color="#1B4965"/>
+    </linearGradient>
+    <!-- Sand gradient -->
+    <linearGradient id="sandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F4D58D"/>
+      <stop offset="100%" stop-color="#E8C36A"/>
+    </linearGradient>
+    <!-- Sky gradient -->
+    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#87CEEB"/>
+      <stop offset="60%" stop-color="#B8E6F0"/>
+      <stop offset="100%" stop-color="#E0F4F8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer circle border -->
+  <circle cx="200" cy="200" r="190" fill="#1B4965" stroke="#E8C36A" stroke-width="4"/>
+  
+  <!-- Inner circle - main scene -->
+  <circle cx="200" cy="200" r="170" fill="url(#skyGrad)"/>
+
+  <!-- Sun -->
+  <circle cx="200" cy="120" r="35" fill="#FFB347" opacity="0.9"/>
+  <circle cx="200" cy="120" r="30" fill="#FFD700"/>
+  
+  <!-- Sun rays -->
+  <g stroke="#FFB347" stroke-width="2.5" stroke-linecap="round" opacity="0.7">
+    <line x1="200" y1="75" x2="200" y2="65"/>
+    <line x1="230" y1="82" x2="237" y2="73"/>
+    <line x1="252" y1="100" x2="262" y2="95"/>
+    <line x1="170" y1="82" x2="163" y2="73"/>
+    <line x1="148" y1="100" x2="138" y2="95"/>
+    <line x1="245" y1="120" x2="255" y2="120"/>
+    <line x1="155" y1="120" x2="145" y2="120"/>
+    <line x1="230" y1="155" x2="237" y2="163"/>
+    <line x1="170" y1="155" x2="163" y2="163"/>
+  </g>
+
+  <!-- Palm tree left -->
+  <g>
+    <!-- Trunk -->
+    <path d="M120,260 Q115,220 125,170 Q128,155 130,145" fill="none" stroke="#8B6914" stroke-width="7" stroke-linecap="round"/>
+    <!-- Leaves -->
+    <path d="M130,145 Q100,120 60,130" fill="none" stroke="#2D7D46" stroke-width="4" stroke-linecap="round"/>
+    <path d="M130,145 Q105,110 80,105" fill="none" stroke="#2D7D46" stroke-width="4" stroke-linecap="round"/>
+    <path d="M130,145 Q120,105 110,95" fill="none" stroke="#3A9D5C" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M130,145 Q145,110 140,90" fill="none" stroke="#2D7D46" stroke-width="4" stroke-linecap="round"/>
+    <path d="M130,145 Q155,120 170,110" fill="none" stroke="#3A9D5C" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M130,145 Q160,130 180,128" fill="none" stroke="#2D7D46" stroke-width="3" stroke-linecap="round"/>
+    <!-- Coconuts -->
+    <circle cx="127" cy="150" r="4" fill="#8B6914"/>
+    <circle cx="134" cy="148" r="3.5" fill="#7A5B12"/>
+  </g>
+
+  <!-- Palm tree right -->
+  <g>
+    <!-- Trunk -->
+    <path d="M290,260 Q295,225 280,175 Q277,160 275,150" fill="none" stroke="#8B6914" stroke-width="7" stroke-linecap="round"/>
+    <!-- Leaves -->
+    <path d="M275,150 Q305,125 340,132" fill="none" stroke="#2D7D46" stroke-width="4" stroke-linecap="round"/>
+    <path d="M275,150 Q300,115 320,108" fill="none" stroke="#2D7D46" stroke-width="4" stroke-linecap="round"/>
+    <path d="M275,150 Q285,110 295,100" fill="none" stroke="#3A9D5C" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M275,150 Q260,115 265,95" fill="none" stroke="#2D7D46" stroke-width="4" stroke-linecap="round"/>
+    <path d="M275,150 Q250,125 235,115" fill="none" stroke="#3A9D5C" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M275,150 Q245,135 225,132" fill="none" stroke="#2D7D46" stroke-width="3" stroke-linecap="round"/>
+    <!-- Coconuts -->
+    <circle cx="278" cy="155" r="4" fill="#8B6914"/>
+    <circle cx="271" cy="153" r="3.5" fill="#7A5B12"/>
+  </g>
+
+  <!-- Cabin / Cabaña -->
+  <g>
+    <!-- Roof -->
+    <path d="M155,195 L200,160 L245,195 Z" fill="#CD853F" stroke="#8B6914" stroke-width="1.5"/>
+    <!-- Thatched texture lines on roof -->
+    <line x1="175" y1="190" x2="185" y2="172" stroke="#B87333" stroke-width="0.8" opacity="0.5"/>
+    <line x1="195" y1="190" x2="200" y2="165" stroke="#B87333" stroke-width="0.8" opacity="0.5"/>
+    <line x1="215" y1="190" x2="210" y2="172" stroke="#B87333" stroke-width="0.8" opacity="0.5"/>
+    <line x1="230" y1="192" x2="220" y2="178" stroke="#B87333" stroke-width="0.8" opacity="0.5"/>
+    <!-- Cabin body -->
+    <rect x="160" y="195" width="80" height="45" fill="#DEB887" stroke="#8B6914" stroke-width="1.5"/>
+    <!-- Door -->
+    <rect x="190" y="212" width="20" height="28" rx="2" fill="#8B4513" stroke="#6B3410" stroke-width="1"/>
+    <circle cx="206" cy="226" r="1.5" fill="#FFD700"/>
+    <!-- Windows -->
+    <rect x="167" y="203" width="16" height="14" rx="1" fill="#87CEEB" stroke="#8B6914" stroke-width="1"/>
+    <line x1="175" y1="203" x2="175" y2="217" stroke="#8B6914" stroke-width="0.8"/>
+    <line x1="167" y1="210" x2="183" y2="210" stroke="#8B6914" stroke-width="0.8"/>
+    <rect x="217" y="203" width="16" height="14" rx="1" fill="#87CEEB" stroke="#8B6914" stroke-width="1"/>
+    <line x1="225" y1="203" x2="225" y2="217" stroke="#8B6914" stroke-width="0.8"/>
+    <line x1="217" y1="210" x2="233" y2="210" stroke="#8B6914" stroke-width="0.8"/>
+  </g>
+
+  <!-- Sand / Beach -->
+  <path d="M30,250 Q100,235 200,242 Q300,249 370,240 L370,280 Q300,270 200,275 Q100,280 30,270 Z" fill="url(#sandGrad)"/>
+
+  <!-- Ocean waves -->
+  <path d="M30,270 Q80,260 130,268 Q180,276 230,265 Q280,254 330,265 Q360,272 370,270 L370,330 L30,330 Z" fill="url(#waterGrad)"/>
+  
+  <!-- Wave white caps -->
+  <path d="M50,270 Q80,262 110,268 Q140,274 170,266 Q200,258 230,266 Q260,274 290,264 Q320,254 350,264" fill="none" stroke="white" stroke-width="2" opacity="0.6"/>
+  <path d="M40,282 Q70,275 100,280 Q130,285 160,278 Q190,271 220,279 Q250,287 280,278 Q310,269 345,277" fill="none" stroke="white" stroke-width="1.5" opacity="0.4"/>
+  <path d="M45,294 Q80,288 115,292 Q150,296 185,290 Q220,284 255,291 Q290,298 325,290 Q348,285 360,288" fill="none" stroke="white" stroke-width="1.2" opacity="0.3"/>
+
+  <!-- Fish -->
+  <g transform="translate(200,300) scale(0.8)">
+    <!-- Body -->
+    <ellipse cx="0" cy="0" rx="25" ry="12" fill="#4ECDC4"/>
+    <!-- Tail -->
+    <path d="M22,0 L35,-10 L35,10 Z" fill="#4ECDC4"/>
+    <!-- Eye -->
+    <circle cx="-10" cy="-3" r="3" fill="white"/>
+    <circle cx="-9" cy="-3" r="1.8" fill="#1B4965"/>
+    <!-- Fin -->
+    <path d="M-5,8 Q0,18 10,10" fill="none" stroke="#3ABFB5" stroke-width="1.5"/>
+    <path d="M-2,-8 Q3,-16 12,-10" fill="none" stroke="#3ABFB5" stroke-width="1.5"/>
+  </g>
+
+  <!-- Text arc - top: "BRISAS QUISQUEÑAS" -->
+  <path id="textArcTop" d="M60,200 A140,140 0 0,1 340,200" fill="none"/>
+  <text font-family="'Georgia', 'Times New Roman', serif" font-size="24" font-weight="bold" fill="#E8C36A" letter-spacing="4">
+    <textPath href="#textArcTop" startOffset="50%" text-anchor="middle">BRISAS QUISQUEÑAS</textPath>
+  </text>
+
+  <!-- Text arc - bottom: "HOSPEDAJE" -->
+  <path id="textArcBottom" d="M80,220 A130,130 0 0,0 320,220" fill="none"/>
+  <text font-family="'Georgia', 'Times New Roman', serif" font-size="18" font-weight="bold" fill="#E8C36A" letter-spacing="6">
+    <textPath href="#textArcBottom" startOffset="50%" text-anchor="middle">HOSPEDAJE</textPath>
+  </text>
+
+  <!-- Decorative dots on the ring -->
+  <circle cx="55" cy="200" r="3" fill="#E8C36A"/>
+  <circle cx="345" cy="200" r="3" fill="#E8C36A"/>
+</svg>
