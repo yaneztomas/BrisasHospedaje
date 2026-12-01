@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { env } from '../src/config/env.js';
 import { closePool, getDirectPool } from '../src/db/pool.js';
 import { withTransaction } from '../src/db/tx.js';
+import { hashAdminPassword } from '../src/lib/adminAuth.js';
 import { invalidateCache } from '../src/lib/cache.js';
 
 const LOCATIONS_SEED = [
@@ -624,19 +625,31 @@ export async function runSeed({ logger = console, pool = null } = {}) {
       );
     }
 
+    const initialPasswordHash = hashAdminPassword(env.ADMIN_INITIAL_PASSWORD);
     const adminEmails = Array.from(
       new Set(['riquelmeana214@gmail.com', ...env.SEED_ADMIN_EMAILS_LIST])
     );
     for (const email of adminEmails) {
+      const isPrimaryOwner = email === 'riquelmeana214@gmail.com';
       await client.query(
         `
-        INSERT INTO admin_users (email, full_name, role, is_active)
-        VALUES ($1, $2, 'owner'::admin_role, true)
+        INSERT INTO admin_users (email, full_name, role, is_active, password_hash, job_title, phone)
+        VALUES ($1, $2, 'owner'::admin_role, true, $3, $4, $5)
         ON CONFLICT (email) DO UPDATE SET
           role = 'owner'::admin_role,
-          is_active = true
+          is_active = true,
+          full_name = COALESCE(admin_users.full_name, EXCLUDED.full_name),
+          password_hash = COALESCE(admin_users.password_hash, EXCLUDED.password_hash),
+          job_title = COALESCE(admin_users.job_title, EXCLUDED.job_title),
+          phone = COALESCE(admin_users.phone, EXCLUDED.phone)
         `,
-        [email, email === 'riquelmeana214@gmail.com' ? 'Ana Riquelme' : null]
+        [
+          email,
+          isPrimaryOwner ? 'Ana Riquelme' : null,
+          initialPasswordHash,
+          isPrimaryOwner ? 'Propietaria / Administradora' : null,
+          isPrimaryOwner ? '+56 9 6250 5955' : null,
+        ]
       );
     }
 

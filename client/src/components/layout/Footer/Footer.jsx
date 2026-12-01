@@ -99,6 +99,9 @@ export function Footer() {
 
         <div className="footer-bottom-bar">
           <p>© 2026 {SITE_INFO.name}. Todos los derechos reservados.</p>
+          <Link to="/admin" className="footer-admin-link">
+            Panel Admin
+          </Link>
         </div>
       </div>
     </footer>

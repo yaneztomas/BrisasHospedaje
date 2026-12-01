@@ -7,6 +7,7 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './middleware/notFound.js';
 import { requestId } from './middleware/requestId.js';
 import { createCatalogRouter } from './modules/accommodations/accommodations.routes.js';
+import { createAdminRouter } from './modules/admin/admin.routes.js';
 import { createAvailabilityRouter } from './modules/availability/availability.routes.js';
 import { createBookingsRouter } from './modules/bookings/bookings.routes.js';
 import { createChatRouter } from './modules/chat/chat.routes.js';
@@ -72,6 +73,7 @@ export function createApp() {
   api.use(createBookingsRouter());
   api.use(createPaymentsRouter());
   api.use(createChatRouter());
+  api.use(createAdminRouter());
 
   app.use('/api', api);
 

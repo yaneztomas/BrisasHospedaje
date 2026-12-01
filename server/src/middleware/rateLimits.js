@@ -49,3 +49,15 @@ export const chatLimiter = createLimiter(
   60,
   'Demasiados mensajes en el chat. Espera un momento antes de volver a escribir.'
 );
+
+export const adminLoginLimiter = createLimiter(
+  15 * 60 * 1000,
+  15,
+  'Demasiados intentos de inicio de sesión. Intenta nuevamente en unos minutos.'
+);
+
+export const adminApiLimiter = createLimiter(
+  60 * 1000,
+  180,
+  'Demasiadas solicitudes al panel de administración. Espera un momento.'
+);

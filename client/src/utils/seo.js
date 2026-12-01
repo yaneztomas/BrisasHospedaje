@@ -90,6 +90,19 @@ export function getRouteSeo(pathname) {
     };
   }
 
+  if (normalized === '/admin' || normalized.startsWith('/admin/')) {
+    return {
+      title: 'Panel de Administración | Cabañas Brisas Quisqueñas',
+      description:
+        'Acceso privado de administración para Cabañas Brisas Quisqueñas en El Quisco.',
+      canonical: `${SITE_URL}/admin`,
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      ogImage: OG_IMAGE_URL,
+      ogImageAlt: OG_IMAGE_ALT,
+    };
+  }
+
   return {
     title: 'Página no encontrada | Cabañas Brisas Quisqueñas',
     description:

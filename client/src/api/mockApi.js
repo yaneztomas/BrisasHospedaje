@@ -15,9 +15,17 @@ import {
 } from '@/utils/dates';
 import { validateRut } from '@/utils/rut';
 import { buildWhatsAppUrl } from '@/utils/whatsapp';
+import {
+  buildBookingEmailContent,
+  createSeedBookings,
+  createSeedEmails,
+  createSeedUsers,
+  renderMockEmailHtml,
+} from './mockAdminSeed';
 
 const STORAGE_KEY = 'brisas_mock_bookings_v1';
 const CHAT_STORAGE_KEY = 'brisas_mock_chat_sessions_v1';
+const ADMIN_STORAGE_KEY = 'brisas_mock_admin_v1';
 
 export class ApiError extends Error {
   constructor(status, code, message, details = null) {
@@ -31,13 +39,13 @@ export class ApiError extends Error {
 
 function readPersistedBookings() {
   try {
-    if (typeof sessionStorage === 'undefined') return [];
+    if (typeof sessionStorage === 'undefined') return null;
     const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -50,8 +58,57 @@ function writePersistedBookings(bookings) {
   }
 }
 
-let memoryBookings = readPersistedBookings();
+function createInitialAdminState(bookings) {
+  return {
+    users: createSeedUsers(),
+    sessionUserId: null,
+    emails: createSeedEmails(bookings),
+    statsByUserId: {
+      'adm-owner-1': {
+        totalBookingsHandled: 14,
+        totalManualPaymentsRegistered: 5,
+        totalEmailsSent: 18,
+      },
+      'adm-staff-1': {
+        totalBookingsHandled: 6,
+        totalManualPaymentsRegistered: 3,
+        totalEmailsSent: 4,
+      },
+    },
+  };
+}
+
+function readPersistedAdminState(bookings) {
+  try {
+    if (typeof sessionStorage === 'undefined') {
+      return createInitialAdminState(bookings);
+    }
+    const raw = sessionStorage.getItem(ADMIN_STORAGE_KEY);
+    if (!raw) {
+      return createInitialAdminState(bookings);
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.users) || !Array.isArray(parsed.emails)) {
+      return createInitialAdminState(bookings);
+    }
+    return parsed;
+  } catch {
+    return createInitialAdminState(bookings);
+  }
+}
+
+function writePersistedAdminState(state) {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(state));
+    }
+  } catch {
+  }
+}
+
+let memoryBookings = readPersistedBookings() || createSeedBookings();
 let memoryChatSessions = readPersistedChatSessions();
+let memoryAdminState = readPersistedAdminState(memoryBookings);
 const idempotencyStore = new Map();
 const authorizedBookingSessions = new Map();
 
@@ -78,7 +135,7 @@ function writePersistedChatSessions(sessions) {
 
 function syncBookingsFromStorage() {
   const stored = readPersistedBookings();
-  if (stored.length >= memoryBookings.length) {
+  if (stored && stored.length >= memoryBookings.length) {
     memoryBookings = stored;
   }
   return memoryBookings;
@@ -89,15 +146,38 @@ function saveBookings(list) {
   writePersistedBookings(list);
 }
 
+function syncAdminState() {
+  if (typeof sessionStorage !== 'undefined') {
+    const raw = sessionStorage.getItem(ADMIN_STORAGE_KEY);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.emails)) {
+          memoryAdminState = parsed;
+        }
+      } catch {
+      }
+    }
+  }
+  return memoryAdminState;
+}
+
+function saveAdminState(nextState) {
+  memoryAdminState = nextState;
+  writePersistedAdminState(nextState);
+}
+
 export function resetMockStore() {
-  memoryBookings = [];
+  memoryBookings = createSeedBookings();
   memoryChatSessions = {};
+  memoryAdminState = createInitialAdminState(memoryBookings);
   idempotencyStore.clear();
   authorizedBookingSessions.clear();
   try {
     if (typeof sessionStorage !== 'undefined') {
       sessionStorage.removeItem(STORAGE_KEY);
       sessionStorage.removeItem(CHAT_STORAGE_KEY);
+      sessionStorage.removeItem(ADMIN_STORAGE_KEY);
     }
   } catch {
   }
@@ -422,10 +502,13 @@ export const mockApi = {
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
 
     const record = {
+      id: `bkg-${code}`,
       code,
       accessToken,
       status: 'pending_payment',
+      source: 'web',
       accommodation: {
+        id: acc.id,
         slug: acc.slug,
         name: acc.name,
         coverImage: acc.images?.[0]?.url || '/img/hero-bg.jpg',
@@ -457,22 +540,50 @@ export const mockApi = {
         rut: customer.rut ? customer.rut.trim() : null,
       },
       notes: payload.notes ? payload.notes.trim() : '',
+      customerNotes: payload.notes ? payload.notes.trim() : '',
+      adminNotes: '',
+      requiresAttention: false,
+      attentionReason: null,
+      cancellationReason: null,
       payments: [
         {
+          id: `pay-${code}-1`,
+          bookingId: `bkg-${code}`,
+          bookingCode: code,
           provider: 'flow',
           status: 'pending',
           amount: quote.amountDueNow,
+          currency: 'CLP',
           commerceOrder: `${code}-1`,
           flowToken,
           flowOrder: null,
           flowStatus: 1,
           methodDetail: null,
+          reference: `${code}-1`,
+          notes: 'Intento de pago en línea Flow',
           paidAt: null,
+          createdAt: nowIso,
+          recordedByEmail: 'sistema@brisasquisquenas.cl',
         },
       ],
       emails: [],
+      events: [
+        {
+          id: `evt-${code}-1`,
+          type: 'created',
+          label: 'Reserva creada desde web',
+          description: 'Solicitud de reserva creada en línea.',
+          fromStatus: null,
+          toStatus: 'pending_payment',
+          actorEmail: customer.email.trim().toLowerCase(),
+          actorName: customer.fullName.trim(),
+          reason: null,
+          createdAt: nowIso,
+        },
+      ],
       confirmedAt: null,
       createdAt: nowIso,
+      updatedAt: nowIso,
     };
 
     saveBookings([...bookings, record]);
@@ -536,15 +647,23 @@ export const mockApi = {
       p.status === 'pending' ? { ...p, status: 'cancelled' } : p
     );
     updatedPayments.push({
+      id: `pay-${code}-${attemptNumber}`,
+      bookingId: record.id || `bkg-${code}`,
+      bookingCode: code,
       provider: 'flow',
       status: 'pending',
       amount: record.totals.amountDueNow,
+      currency: 'CLP',
       commerceOrder: `${code}-${attemptNumber}`,
       flowToken,
       flowOrder: null,
       flowStatus: 1,
       methodDetail: null,
+      reference: `${code}-${attemptNumber}`,
+      notes: 'Reintento de pago en línea Flow',
       paidAt: null,
+      createdAt: new Date().toISOString(),
+      recordedByEmail: 'sistema@brisasquisquenas.cl',
     });
 
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
@@ -608,6 +727,7 @@ export const mockApi = {
       currentPayment.flowOrder =
         currentPayment.flowOrder || Math.floor(100000 + Math.random() * 899999);
       currentPayment.methodDetail = methodDetail;
+      currentPayment.reference = `FLOW-${currentPayment.flowOrder}`;
       currentPayment.paidAt = nowIso;
 
       const nextPayments = [...record.payments];
@@ -617,30 +737,98 @@ export const mockApi = {
       record.status = 'confirmed';
       record.confirmedAt = nowIso;
       record.expiresAt = null;
+      record.updatedAt = nowIso;
       record.totals = {
         ...record.totals,
         amountPaid: currentPayment.amount,
         balanceDue: Math.max(0, record.totals.total - currentPayment.amount),
       };
 
+      const emailPreview = buildBookingEmailContent(record, 'customer_booking_confirmed');
+      const custEmailId = `eml-${Date.now()}-c`;
+      const ownEmailId = `eml-${Date.now()}-o`;
       record.emails = [
         {
+          id: custEmailId,
           recipientType: 'customer',
           to: record.customer.email,
+          toEmail: record.customer.email,
           template: 'customer_booking_confirmed',
-          subject: `Comprobante de Reserva ${record.code} — Cabañas Brisas Quisqueñas`,
+          subject: emailPreview.subject,
           status: 'sent',
           sentAt: nowIso,
         },
         {
+          id: ownEmailId,
           recipientType: 'owner',
           to: SITE_INFO.email,
+          toEmail: SITE_INFO.email,
           template: 'owner_payment_confirmed',
           subject: `Nueva Reserva Confirmada ${record.code} — ${record.accommodation.name}`,
           status: 'sent',
           sentAt: nowIso,
         },
       ];
+      record.events = [
+        ...(record.events || []),
+        {
+          id: `evt-${Date.now()}-flow`,
+          type: 'status_changed',
+          label: 'Pago Flow confirmado',
+          description: `Pago confirmado vía ${methodDetail} (#${currentPayment.flowOrder}).`,
+          fromStatus: 'pending_payment',
+          toStatus: 'confirmed',
+          actorEmail: 'sistema@brisasquisquenas.cl',
+          actorName: 'Flow Webhook',
+          reason: null,
+          createdAt: nowIso,
+        },
+      ];
+
+      const adminState = syncAdminState();
+      saveAdminState({
+        ...adminState,
+        emails: [
+          {
+            id: custEmailId,
+            bookingId: record.id || `bkg-${record.code}`,
+            bookingCode: record.code,
+            template: 'customer_booking_confirmed',
+            toEmail: record.customer.email,
+            subject: emailPreview.subject,
+            status: 'sent',
+            error: null,
+            providerMessageId: `<${custEmailId}@brisas.cl>`,
+            metadata: { recipientRole: 'customer' },
+            htmlBody: emailPreview.htmlBody,
+            textBody: emailPreview.textBody,
+            sentAt: nowIso,
+            createdAt: nowIso,
+          },
+          {
+            id: ownEmailId,
+            bookingId: record.id || `bkg-${record.code}`,
+            bookingCode: record.code,
+            template: 'owner_payment_confirmed',
+            toEmail: SITE_INFO.email,
+            subject: `Nueva Reserva Confirmada ${record.code} — ${record.accommodation.name}`,
+            status: 'sent',
+            error: null,
+            providerMessageId: `<${ownEmailId}@brisas.cl>`,
+            metadata: { recipientRole: 'owner' },
+            htmlBody: renderMockEmailHtml({
+              title: `Nueva Reserva Confirmada ${record.code}`,
+              subtitle: record.accommodation.name,
+              customerName: 'Ana Riquelme',
+              bodyHtml: `<p>Pago recibido de ${record.customer.fullName} por $${currentPayment.amount}.</p>`,
+            }),
+            textBody: `Nueva reserva confirmada ${record.code} por ${record.customer.fullName}.`,
+            sentAt: nowIso,
+            createdAt: nowIso,
+          },
+          ...adminState.emails,
+        ],
+      });
 
       const nextList = [...bookings];
       nextList[bookingIndex] = record;
@@ -829,7 +1017,1217 @@ export const mockApi = {
 
     return incidentRecord;
   },
+
+  admin: {
+    async login(payload = {}) {
+      const email = String(payload.email || '').trim().toLowerCase();
+      const password = String(payload.password || '');
+      if (!email || !password) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'Ingresa tu correo y contraseña.');
+      }
+
+      const state = syncAdminState();
+      const idx = state.users.findIndex((u) => u.email.toLowerCase() === email);
+      const user = idx >= 0 ? state.users[idx] : null;
+      if (!user || !user.isActive || user.password !== password) {
+        throw new ApiError(401, 'INVALID_CREDENTIALS', 'Correo o contraseña incorrectos.');
+      }
+
+      const nowIso = new Date().toISOString();
+      const updatedUser = { ...user, lastLoginAt: nowIso };
+      const nextUsers = [...state.users];
+      nextUsers[idx] = updatedUser;
+      saveAdminState({
+        ...state,
+        users: nextUsers,
+        sessionUserId: updatedUser.id,
+      });
+
+      return { user: sanitizeAdminUser(updatedUser) };
+    },
+
+    async devLogin(payload = {}) {
+      const state = syncAdminState();
+      const targetEmail = String(payload?.email || '').trim().toLowerCase();
+      const idx = targetEmail
+        ? state.users.findIndex((u) => u.email.toLowerCase() === targetEmail && u.isActive)
+        : state.users.findIndex((u) => u.role === 'owner' && u.isActive);
+
+      const fallbackIdx = idx >= 0 ? idx : state.users.findIndex((u) => u.isActive);
+      if (fallbackIdx === -1) {
+        throw new ApiError(404, 'NOT_FOUND', 'No hay usuarios administradores activos.');
+      }
+
+      const nowIso = new Date().toISOString();
+      const updatedUser = { ...state.users[fallbackIdx], lastLoginAt: nowIso };
+      const nextUsers = [...state.users];
+      nextUsers[fallbackIdx] = updatedUser;
+      saveAdminState({
+        ...state,
+        users: nextUsers,
+        sessionUserId: updatedUser.id,
+      });
+
+      return { user: sanitizeAdminUser(updatedUser) };
+    },
+
+    async getMe() {
+      const { user } = requireAdminContext();
+      return { user: sanitizeAdminUser(user) };
+    },
+
+    async logout() {
+      const state = syncAdminState();
+      saveAdminState({
+        ...state,
+        sessionUserId: null,
+      });
+      return null;
+    },
+
+    async getProfile() {
+      const { state, user } = requireAdminContext();
+      const stats = state.statsByUserId?.[user.id] || {
+        totalBookingsHandled: 0,
+        totalManualPaymentsRegistered: 0,
+        totalEmailsSent: 0,
+      };
+      return {
+        user: sanitizeAdminUser(user),
+        stats,
+      };
+    },
+
+    async updateProfile(payload = {}) {
+      const { state, user, userIndex } = requireAdminContext();
+      if (payload.fullName !== undefined && String(payload.fullName).trim().length < 2) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'El nombre completo debe tener al menos 2 caracteres.');
+      }
+      const updatedUser = {
+        ...user,
+        ...(payload.fullName !== undefined ? { fullName: String(payload.fullName).trim() } : {}),
+        ...(payload.phone !== undefined ? { phone: String(payload.phone || '').trim() } : {}),
+        ...(payload.jobTitle !== undefined ? { jobTitle: String(payload.jobTitle || '').trim() } : {}),
+        ...(payload.pictureUrl !== undefined ? { pictureUrl: String(payload.pictureUrl || '').trim() } : {}),
+        ...(payload.notes !== undefined ? { notes: String(payload.notes || '').trim() } : {}),
+      };
+      const nextUsers = [...state.users];
+      nextUsers[userIndex] = updatedUser;
+      saveAdminState({ ...state, users: nextUsers });
+      return { user: sanitizeAdminUser(updatedUser) };
+    },
+
+    async changePassword(payload = {}) {
+      const { state, user, userIndex } = requireAdminContext();
+      const currentPassword = String(payload.currentPassword || '');
+      const newPassword = String(payload.newPassword || '');
+      if (!currentPassword || currentPassword !== user.password) {
+        throw new ApiError(400, 'INVALID_PASSWORD', 'La contraseña actual no coincide.');
+      }
+      if (newPassword.length < 8) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'La nueva contraseña debe tener al menos 8 caracteres.');
+      }
+      const updatedUser = { ...user, password: newPassword };
+      const nextUsers = [...state.users];
+      nextUsers[userIndex] = updatedUser;
+      saveAdminState({ ...state, users: nextUsers });
+      return { ok: true, user: sanitizeAdminUser(updatedUser) };
+    },
+
+    async getTeam() {
+      const { state } = requireOwnerContext();
+      return { items: state.users.map(sanitizeAdminUser) };
+    },
+
+    async createTeamMember(payload = {}) {
+      const { state } = requireOwnerContext();
+      const email = String(payload.email || '').trim().toLowerCase();
+      const fullName = String(payload.fullName || '').trim();
+      const role = payload.role === 'owner' ? 'owner' : 'staff';
+      const password = String(payload.password || '');
+
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'Ingresa un correo electrónico válido.');
+      }
+      if (state.users.some((u) => u.email.toLowerCase() === email)) {
+        throw new ApiError(409, 'EMAIL_EXISTS', 'Ya existe un integrante con ese correo.');
+      }
+      if (password.length < 8) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'La contraseña inicial debe tener al menos 8 caracteres.');
+      }
+
+      const nowIso = new Date().toISOString();
+      const newUser = {
+        id: `adm-${Date.now()}`,
+        email,
+        fullName: fullName || email.split('@')[0],
+        role,
+        phone: String(payload.phone || '').trim(),
+        jobTitle: String(payload.jobTitle || '').trim() || (role === 'owner' ? 'Propietario' : 'Equipo'),
+        pictureUrl: '',
+        notes: '',
+        isActive: true,
+        lastLoginAt: null,
+        createdAt: nowIso,
+        password,
+      };
+      saveAdminState({
+        ...state,
+        users: [...state.users, newUser],
+        statsByUserId: {
+          ...state.statsByUserId,
+          [newUser.id]: {
+            totalBookingsHandled: 0,
+            totalManualPaymentsRegistered: 0,
+            totalEmailsSent: 0,
+          },
+        },
+      });
+      return { user: sanitizeAdminUser(newUser) };
+    },
+
+    async updateTeamMember(id, payload = {}) {
+      const { state, user: actor } = requireOwnerContext();
+      const targetIdx = state.users.findIndex((u) => u.id === id);
+      if (targetIdx === -1) {
+        throw new ApiError(404, 'NOT_FOUND', 'Integrante no encontrado.');
+      }
+      const target = state.users[targetIdx];
+      const nextRole = payload.role !== undefined ? (payload.role === 'owner' ? 'owner' : 'staff') : target.role;
+      const nextIsActive = payload.isActive !== undefined ? Boolean(payload.isActive) : target.isActive;
+
+      if (target.id === actor.id && !nextIsActive) {
+        throw new ApiError(400, 'CANNOT_DEACTIVATE_SELF', 'No puedes desactivar tu propia cuenta activa.');
+      }
+      const activeOwnersAfter = state.users.filter((u) => {
+        if (u.id === target.id) return nextRole === 'owner' && nextIsActive;
+        return u.role === 'owner' && u.isActive;
+      });
+      if (activeOwnersAfter.length === 0) {
+        throw new ApiError(400, 'LAST_OWNER', 'Debe existir al menos un propietario activo.');
+      }
+
+      const updated = {
+        ...target,
+        role: nextRole,
+        isActive: nextIsActive,
+        ...(payload.fullName !== undefined ? { fullName: String(payload.fullName).trim() } : {}),
+        ...(payload.jobTitle !== undefined ? { jobTitle: String(payload.jobTitle).trim() } : {}),
+        ...(payload.phone !== undefined ? { phone: String(payload.phone).trim() } : {}),
+      };
+      const nextUsers = [...state.users];
+      nextUsers[targetIdx] = updated;
+      saveAdminState({ ...state, users: nextUsers });
+      return { user: sanitizeAdminUser(updated) };
+    },
+
+    async getOverview() {
+      const { state } = requireAdminContext();
+      const bookings = syncBookingsFromStorage();
+      const today = todayInSantiago();
+      const statusCounts = computeBookingStatusCounts(bookings);
+
+      let revenuePaid = 0;
+      let pendingBalance = 0;
+      for (const b of bookings) {
+        for (const p of b.payments || []) {
+          if (p.status === 'paid') {
+            revenuePaid += Number(p.amount || 0);
+          }
+        }
+        if (b.status === 'confirmed' || b.status === 'pending_payment') {
+          pendingBalance += Number(b.totals?.balanceDue || 0);
+        }
+      }
+
+      const attentionList = bookings.filter((b) => Boolean(b.requiresAttention));
+      const emailsFailed = state.emails.filter((e) => e.status === 'failed').length;
+
+      const upcomingCheckIns = bookings
+        .filter((b) => (b.status === 'confirmed' || b.status === 'pending_payment') && b.checkIn >= today)
+        .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
+        .slice(0, 6)
+        .map((b) => formatAdminBookingSummary(b));
+
+      return {
+        kpis: {
+          revenuePaid,
+          pendingBalance,
+          totalBookings: bookings.length,
+          confirmedBookings: statusCounts.confirmed,
+          pendingPayment: statusCounts.pending_payment,
+          completedBookings: statusCounts.completed,
+          expiredBookings: statusCounts.expired,
+          cancelledBookings: statusCounts.cancelled,
+          attentionRequired: attentionList.length,
+          emailsFailed,
+        },
+        statusCounts,
+        upcomingCheckIns,
+        attentionBookings: attentionList.map((b) => formatAdminBookingSummary(b)),
+        accommodations: ACCOMMODATIONS.map((a) => ({
+          id: a.id,
+          slug: a.slug,
+          name: a.name,
+          locationName: a.locationName,
+        })),
+      };
+    },
+
+    async getBookings(filters = {}) {
+      requireAdminContext();
+      const bookings = syncBookingsFromStorage();
+      const statusCounts = computeBookingStatusCounts(bookings);
+
+      const q = String(filters.q || '').trim().toLowerCase();
+      const status = String(filters.status || '').trim();
+      const source = String(filters.source || '').trim();
+      const accommodationId = String(filters.accommodationId || '').trim();
+      const from = String(filters.from || '').trim();
+      const to = String(filters.to || '').trim();
+      const attentionOnly = filters.attention === true || filters.attention === 'true';
+
+      const filtered = bookings
+        .filter((b) => {
+          if (status && b.status !== status) return false;
+          if (source && (b.source || 'web') !== source) return false;
+          if (
+            accommodationId &&
+            b.accommodation?.id !== accommodationId &&
+            b.accommodation?.slug !== accommodationId
+          ) {
+            return false;
+          }
+          if (from && b.checkIn < from) return false;
+          if (to && b.checkIn > to) return false;
+          if (attentionOnly && !b.requiresAttention) return false;
+          if (q) {
+            const haystack = [
+              b.code,
+              b.customer?.fullName,
+              b.customer?.email,
+              b.customer?.phone,
+              b.accommodation?.name,
+            ]
+              .filter(Boolean)
+              .join(' ')
+              .toLowerCase();
+            if (!haystack.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
+      const page = Math.max(1, Number(filters.page || 1));
+      const pageSize = Math.max(1, Number(filters.pageSize || 20));
+      const start = (page - 1) * pageSize;
+      const items = filtered.slice(start, start + pageSize).map(formatAdminBookingSummary);
+
+      return {
+        items,
+        page,
+        pageSize,
+        total: filtered.length,
+        statusCounts,
+      };
+    },
+
+    async getBooking(id) {
+      const { state } = requireAdminContext();
+      const bookings = syncBookingsFromStorage();
+      const record = findAdminBooking(bookings, id);
+      if (!record) {
+        throw new ApiError(404, 'NOT_FOUND', 'Reserva no encontrada.');
+      }
+      return formatAdminBookingDetail(record, state.emails);
+    },
+
+    async updateBooking(id, payload = {}) {
+      const { state, user } = requireAdminContext();
+      const bookings = syncBookingsFromStorage();
+      const idx = findAdminBookingIndex(bookings, id);
+      if (idx === -1) {
+        throw new ApiError(404, 'NOT_FOUND', 'Reserva no encontrada.');
+      }
+      const record = bookings[idx];
+      const nowIso = new Date().toISOString();
+      const updated = {
+        ...record,
+        ...(payload.adminNotes !== undefined ? { adminNotes: String(payload.adminNotes || '') } : {}),
+        ...(payload.customerNotes !== undefined
+          ? {
+              customerNotes: String(payload.customerNotes || ''),
+              notes: String(payload.customerNotes || ''),
+            }
+          : {}),
+        ...(payload.requiresAttention !== undefined
+          ? { requiresAttention: Boolean(payload.requiresAttention) }
+          : {}),
+        ...(payload.attentionReason !== undefined
+          ? { attentionReason: payload.attentionReason ? String(payload.attentionReason).trim() : null }
+          : {}),
+        updatedAt: nowIso,
+        events: [
+          {
+            id: `evt-${Date.now()}-upd`,
+            type: 'notes_updated',
+            label: 'Notas / alerta actualizadas',
+            description: payload.requiresAttention
+              ? `Marcada con alerta: ${payload.attentionReason || 'Revisar reserva'}`
+              : 'Notas administrativas guardadas.',
+            fromStatus: record.status,
+            toStatus: record.status,
+            actorEmail: user.email,
+            actorName: user.fullName,
+            reason: null,
+            createdAt: nowIso,
+          },
+          ...(record.events || []),
+        ],
+      };
+      const nextBookings = [...bookings];
+      nextBookings[idx] = updated;
+      saveBookings(nextBookings);
+      bumpAdminStat(state, user.id, 'totalBookingsHandled');
+      return formatAdminBookingDetail(updated, syncAdminState().emails);
+    },
+
+    async changeBookingStatus(id, payload = {}) {
+      const { state, user } = requireAdminContext();
+      const bookings = syncBookingsFromStorage();
+      const idx = findAdminBookingIndex(bookings, id);
+      if (idx === -1) {
+        throw new ApiError(404, 'NOT_FOUND', 'Reserva no encontrada.');
+      }
+      const record = bookings[idx];
+      const nextStatus = String(payload.status || '').trim();
+      const allowed = getAllowedNextStatuses(record.status);
+      if (!allowed.some((opt) => opt.status === nextStatus)) {
+        throw new ApiError(422, 'INVALID_TRANSITION', 'Transición de estado no permitida.');
+      }
+
+      const reason = String(payload.reason || '').trim();
+      if (nextStatus === 'cancelled' && reason.length < 3) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'Ingresa un motivo de cancelación.');
+      }
+
+      const nowIso = new Date().toISOString();
+      const updated = {
+        ...record,
+        status: nextStatus,
+        expiresAt:
+          nextStatus === 'pending_payment'
+            ? record.expiresAt || new Date(Date.now() + 30 * 60 * 1000).toISOString()
+            : null,
+        confirmedAt: nextStatus === 'confirmed' ? record.confirmedAt || nowIso : record.confirmedAt,
+        cancellationReason: nextStatus === 'cancelled' ? reason : record.cancellationReason,
+        updatedAt: nowIso,
+        events: [
+          {
+            id: `evt-${Date.now()}-st`,
+            type: 'status_changed',
+            label: `Estado actualizado a ${nextStatus}`,
+            description: reason || `Cambio manual de ${record.status} a ${nextStatus}.`,
+            fromStatus: record.status,
+            toStatus: nextStatus,
+            actorEmail: user.email,
+            actorName: user.fullName,
+            reason: reason || null,
+            createdAt: nowIso,
+          },
+          ...(record.events || []),
+        ],
+      };
+
+      const nextBookings = [...bookings];
+      nextBookings[idx] = updated;
+      saveBookings(nextBookings);
+
+      let latestState = state;
+      if (
+        payload.notifyCustomer &&
+        (nextStatus === 'confirmed' || nextStatus === 'cancelled')
+      ) {
+        const template =
+          nextStatus === 'confirmed'
+            ? 'customer_booking_confirmed'
+            : 'customer_booking_cancelled';
+        const content = buildBookingEmailContent(updated, template);
+        const emailEntry = {
+          id: `eml-${Date.now()}-st`,
+          bookingId: updated.id || `bkg-${updated.code}`,
+          bookingCode: updated.code,
+          template,
+          toEmail: updated.customer.email,
+          subject: content.subject,
+          status: 'sent',
+          error: null,
+          providerMessageId: `<${Date.now()}@brisas.cl>`,
+          metadata: { recipientRole: 'customer', trigger: 'status_change' },
+          htmlBody: content.htmlBody,
+          textBody: content.textBody,
+          sentAt: nowIso,
+          createdAt: nowIso,
+        };
+        latestState = {
+          ...latestState,
+          emails: [emailEntry, ...latestState.emails],
+        };
+        saveAdminState(latestState);
+        bumpAdminStat(latestState, user.id, 'totalEmailsSent');
+      }
+
+      bumpAdminStat(syncAdminState(), user.id, 'totalBookingsHandled');
+      return formatAdminBookingDetail(updated, syncAdminState().emails);
+    },
+
+    async createManualPayment(id, payload = {}) {
+      const { state, user } = requireAdminContext();
+      const bookings = syncBookingsFromStorage();
+      const idx = findAdminBookingIndex(bookings, id);
+      if (idx === -1) {
+        throw new ApiError(404, 'NOT_FOUND', 'Reserva no encontrada.');
+      }
+
+      const provider = payload.provider === 'cash' ? 'cash' : payload.provider === 'transfer' ? 'transfer' : null;
+      const amount = Math.round(Number(payload.amount || 0));
+      if (!provider) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'Medio de pago manual inválido.');
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'Ingresa un monto mayor a $0 CLP.');
+      }
+
+      const record = bookings[idx];
+      const nowIso = new Date().toISOString();
+      const paidAt = payload.paidAt ? new Date(payload.paidAt).toISOString() : nowIso;
+      const payment = {
+        id: `pay-man-${Date.now()}`,
+        bookingId: record.id || `bkg-${record.code}`,
+        bookingCode: record.code,
+        provider,
+        status: 'paid',
+        amount,
+        currency: 'CLP',
+        commerceOrder: null,
+        flowToken: null,
+        flowOrder: null,
+        flowStatus: null,
+        methodDetail: provider === 'transfer' ? 'Transferencia Bancaria' : 'Efectivo en recinto',
+        reference: String(payload.reference || '').trim() || (provider === 'transfer' ? 'TRF-MANUAL' : 'EFECTIVO'),
+        notes: String(payload.notes || '').trim(),
+        paidAt,
+        createdAt: nowIso,
+        recordedByEmail: user.email,
+      };
+
+      const nextPayments = [...(record.payments || []), payment];
+      const totals = recalculateBookingTotals(record.totals, nextPayments);
+      const shouldConfirm = record.status === 'pending_payment' || record.status === 'expired';
+      const nextStatus = shouldConfirm ? 'confirmed' : record.status;
+
+      const updated = {
+        ...record,
+        status: nextStatus,
+        confirmedAt: shouldConfirm ? record.confirmedAt || nowIso : record.confirmedAt,
+        expiresAt: shouldConfirm ? null : record.expiresAt,
+        totals,
+        payments: nextPayments,
+        updatedAt: nowIso,
+        events: [
+          {
+            id: `evt-${Date.now()}-pay`,
+            type: 'manual_payment',
+            label: `Pago manual registrado (${provider === 'transfer' ? 'Transferencia' : 'Efectivo'})`,
+            description: `Monto $${amount} CLP${payment.reference ? ` · Ref: ${payment.reference}` : ''}.`,
+            fromStatus: record.status,
+            toStatus: nextStatus,
+            actorEmail: user.email,
+            actorName: user.fullName,
+            reason: payment.notes || null,
+            createdAt: nowIso,
+          },
+          ...(record.events || []),
+        ],
+      };
+
+      const nextBookings = [...bookings];
+      nextBookings[idx] = updated;
+      saveBookings(nextBookings);
+      bumpAdminStat(state, user.id, 'totalManualPaymentsRegistered');
+
+      return {
+        payment: enrichPaymentItem(payment, updated),
+        booking: formatAdminBookingDetail(updated, syncAdminState().emails),
+      };
+    },
+
+    async resendBookingEmail(id, payload = {}) {
+      const { state, user } = requireAdminContext();
+      const bookings = syncBookingsFromStorage();
+      const idx = findAdminBookingIndex(bookings, id);
+      if (idx === -1) {
+        throw new ApiError(404, 'NOT_FOUND', 'Reserva no encontrada.');
+      }
+      const template =
+        payload.template === 'customer_booking_cancelled'
+          ? 'customer_booking_cancelled'
+          : 'customer_booking_confirmed';
+
+      const record = bookings[idx];
+      const nowIso = new Date().toISOString();
+      const content = buildBookingEmailContent(record, template);
+      const email = {
+        id: `eml-${Date.now()}-res`,
+        bookingId: record.id || `bkg-${record.code}`,
+        bookingCode: record.code,
+        template,
+        toEmail: record.customer.email,
+        subject: content.subject,
+        status: 'sent',
+        error: null,
+        providerMessageId: `<${Date.now()}@brisas.cl>`,
+        metadata: { recipientRole: 'customer', trigger: 'admin_resend' },
+        htmlBody: content.htmlBody,
+        textBody: content.textBody,
+        sentAt: nowIso,
+        createdAt: nowIso,
+      };
+
+      const nextState = {
+        ...state,
+        emails: [email, ...state.emails],
+      };
+      saveAdminState(nextState);
+      bumpAdminStat(nextState, user.id, 'totalEmailsSent');
+
+      const updated = {
+        ...record,
+        updatedAt: nowIso,
+        events: [
+          {
+            id: `evt-${Date.now()}-eml`,
+            type: 'email_resent',
+            label: 'Correo enviado desde administración',
+            description: `${content.subject} -> ${record.customer.email}`,
+            fromStatus: record.status,
+            toStatus: record.status,
+            actorEmail: user.email,
+            actorName: user.fullName,
+            reason: null,
+            createdAt: nowIso,
+          },
+          ...(record.events || []),
+        ],
+      };
+      const nextBookings = [...bookings];
+      nextBookings[idx] = updated;
+      saveBookings(nextBookings);
+
+      return {
+        email,
+        booking: formatAdminBookingDetail(updated, syncAdminState().emails),
+      };
+    },
+
+    async getPayments(filters = {}) {
+      requireAdminContext();
+      const bookings = syncBookingsFromStorage();
+      const allPayments = collectAllPayments(bookings);
+      const summary = computePaymentsSummary(allPayments);
+
+      const provider = String(filters.provider || '').trim();
+      const status = String(filters.status || '').trim();
+      const from = String(filters.from || '').trim();
+      const to = String(filters.to || '').trim();
+      const q = String(filters.q || '').trim().toLowerCase();
+
+      const filtered = allPayments.filter((p) => {
+        if (provider && p.provider !== provider) return false;
+        if (status && p.status !== status) return false;
+        const dateKey = String(p.paidAt || p.createdAt || '').slice(0, 10);
+        if (from && dateKey < from) return false;
+        if (to && dateKey > to) return false;
+        if (q) {
+          const hay = [
+            p.bookingCode,
+            p.customerName,
+            p.customerEmail,
+            p.reference,
+            p.commerceOrder,
+            p.methodDetail,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const page = Math.max(1, Number(filters.page || 1));
+      const pageSize = Math.max(1, Number(filters.pageSize || 30));
+      const start = (page - 1) * pageSize;
+
+      return {
+        items: filtered.slice(start, start + pageSize),
+        page,
+        pageSize,
+        total: filtered.length,
+        summary,
+      };
+    },
+
+    async voidPayment(id, payload = {}) {
+      const { state, user } = requireAdminContext();
+      const reason = String(payload.reason || '').trim();
+      if (reason.length < 3) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'Ingresa el motivo de anulación.');
+      }
+
+      const bookings = syncBookingsFromStorage();
+      const found = findBookingByPaymentId(bookings, id);
+      if (!found) {
+        throw new ApiError(404, 'NOT_FOUND', 'Pago no encontrado.');
+      }
+      const { bookingIndex, paymentIndex, booking, payment } = found;
+      if (payment.provider === 'flow') {
+        throw new ApiError(400, 'CANNOT_VOID_FLOW', 'Solo se pueden anular pagos manuales (Transferencia o Efectivo).');
+      }
+      if (payment.status !== 'paid') {
+        throw new ApiError(400, 'INVALID_STATE', 'Solo se pueden anular pagos en estado Pagado.');
+      }
+
+      const nowIso = new Date().toISOString();
+      const updatedPayment = {
+        ...payment,
+        status: 'voided',
+        voidedAt: nowIso,
+        voidReason: reason,
+      };
+      const nextPayments = [...booking.payments];
+      nextPayments[paymentIndex] = updatedPayment;
+      const totals = recalculateBookingTotals(booking.totals, nextPayments);
+
+      const updatedBooking = {
+        ...booking,
+        totals,
+        payments: nextPayments,
+        updatedAt: nowIso,
+        events: [
+          {
+            id: `evt-${Date.now()}-void`,
+            type: 'payment_voided',
+            label: 'Pago manual anulado',
+            description: `Se anuló el pago de $${payment.amount} CLP. Motivo: ${reason}`,
+            fromStatus: booking.status,
+            toStatus: booking.status,
+            actorEmail: user.email,
+            actorName: user.fullName,
+            reason,
+            createdAt: nowIso,
+          },
+          ...(booking.events || []),
+        ],
+      };
+      const nextBookings = [...bookings];
+      nextBookings[bookingIndex] = updatedBooking;
+      saveBookings(nextBookings);
+
+      return {
+        payment: enrichPaymentItem(updatedPayment, updatedBooking),
+        booking: formatAdminBookingDetail(updatedBooking, state.emails),
+      };
+    },
+
+    async refundPayment(id, payload = {}) {
+      const { state, user } = requireOwnerContext();
+      const reason = String(payload.reason || '').trim();
+      if (reason.length < 3) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'Ingresa el motivo del reembolso.');
+      }
+
+      const bookings = syncBookingsFromStorage();
+      const found = findBookingByPaymentId(bookings, id);
+      if (!found) {
+        throw new ApiError(404, 'NOT_FOUND', 'Pago no encontrado.');
+      }
+      const { bookingIndex, paymentIndex, booking, payment } = found;
+      if (payment.status !== 'paid') {
+        throw new ApiError(400, 'INVALID_STATE', 'Solo se pueden reembolsar pagos confirmados.');
+      }
+
+      const nowIso = new Date().toISOString();
+      const updatedPayment = {
+        ...payment,
+        status: 'refunded',
+        refundedAt: nowIso,
+        refundReason: reason,
+      };
+      const nextPayments = [...booking.payments];
+      nextPayments[paymentIndex] = updatedPayment;
+      const totals = recalculateBookingTotals(booking.totals, nextPayments);
+
+      const updatedBooking = {
+        ...booking,
+        totals,
+        payments: nextPayments,
+        updatedAt: nowIso,
+        events: [
+          {
+            id: `evt-${Date.now()}-ref`,
+            type: 'payment_refunded',
+            label: 'Pago reembolsado',
+            description: `Reembolso por $${payment.amount} CLP. Motivo: ${reason}`,
+            fromStatus: booking.status,
+            toStatus: booking.status,
+            actorEmail: user.email,
+            actorName: user.fullName,
+            reason,
+            createdAt: nowIso,
+          },
+          ...(booking.events || []),
+        ],
+      };
+      const nextBookings = [...bookings];
+      nextBookings[bookingIndex] = updatedBooking;
+      saveBookings(nextBookings);
+
+      return {
+        payment: enrichPaymentItem(updatedPayment, updatedBooking),
+        booking: formatAdminBookingDetail(updatedBooking, state.emails),
+      };
+    },
+
+    async getEmails(filters = {}) {
+      const { state } = requireAdminContext();
+      const summary = {
+        total: state.emails.length,
+        sent: state.emails.filter((e) => e.status === 'sent').length,
+        failed: state.emails.filter((e) => e.status === 'failed').length,
+        skipped: state.emails.filter((e) => e.status === 'skipped').length,
+      };
+
+      const status = String(filters.status || '').trim();
+      const template = String(filters.template || '').trim();
+      const bookingId = String(filters.bookingId || '').trim();
+      const q = String(filters.q || '').trim().toLowerCase();
+
+      const filtered = state.emails
+        .filter((e) => {
+          if (status && e.status !== status) return false;
+          if (template && e.template !== template) return false;
+          if (bookingId && e.bookingId !== bookingId && e.bookingCode !== bookingId) return false;
+          if (q) {
+            const hay = [e.toEmail, e.subject, e.bookingCode, e.template]
+              .filter(Boolean)
+              .join(' ')
+              .toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
+      const page = Math.max(1, Number(filters.page || 1));
+      const pageSize = Math.max(1, Number(filters.pageSize || 30));
+      const start = (page - 1) * pageSize;
+
+      return {
+        items: filtered.slice(start, start + pageSize),
+        page,
+        pageSize,
+        total: filtered.length,
+        summary,
+        smtpConfig: {
+          enabled: false,
+          mode: 'mock',
+          host: 'smtp.gmail.com',
+          port: 587,
+          from: SITE_INFO.email,
+        },
+      };
+    },
+
+    async getEmail(id) {
+      const { state } = requireAdminContext();
+      const email = state.emails.find((e) => e.id === id);
+      if (!email) {
+        throw new ApiError(404, 'NOT_FOUND', 'Correo no encontrado.');
+      }
+      return email;
+    },
+
+    async sendEmail(payload = {}) {
+      const { state, user } = requireAdminContext();
+      const toEmail = String(payload.toEmail || '').trim();
+      const subject = String(payload.subject || '').trim();
+      const message = String(payload.message || '').trim();
+      const bookingId = payload.bookingId ? String(payload.bookingId).trim() : null;
+
+      if (!toEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail)) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'Ingresa un destinatario válido.');
+      }
+      if (!subject || subject.length < 2) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'Ingresa un asunto para el correo.');
+      }
+      if (!message || message.length < 3) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'Escribe el cuerpo del mensaje.');
+      }
+
+      const bookings = syncBookingsFromStorage();
+      const linkedBooking = bookingId ? findAdminBooking(bookings, bookingId) : null;
+      const nowIso = new Date().toISOString();
+      const paragraphs = message
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => `<p style="margin:0 0 10px;">${line.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`)
+        .join('');
+
+      const email = {
+        id: `eml-${Date.now()}-custom`,
+        bookingId: linkedBooking ? linkedBooking.id || `bkg-${linkedBooking.code}` : null,
+        bookingCode: linkedBooking ? linkedBooking.code : null,
+        template: 'admin_custom_message',
+        toEmail,
+        subject,
+        status: 'sent',
+        error: null,
+        providerMessageId: `<${Date.now()}@brisas.cl>`,
+        metadata: { sentBy: user.email, manual: true },
+        htmlBody: renderMockEmailHtml({
+          title: subject,
+          subtitle: linkedBooking ? `Reserva ${linkedBooking.code}` : 'Mensaje desde Administración',
+          customerName: linkedBooking?.customer?.fullName || null,
+          bodyHtml: paragraphs,
+        }),
+        textBody: message,
+        sentAt: nowIso,
+        createdAt: nowIso,
+      };
+
+      const nextState = {
+        ...state,
+        emails: [email, ...state.emails],
+      };
+      saveAdminState(nextState);
+      bumpAdminStat(nextState, user.id, 'totalEmailsSent');
+
+      return { email };
+    },
+
+    async retryEmail(id) {
+      const { state, user } = requireAdminContext();
+      const idx = state.emails.findIndex((e) => e.id === id);
+      if (idx === -1) {
+        throw new ApiError(404, 'NOT_FOUND', 'Correo no encontrado.');
+      }
+      const nowIso = new Date().toISOString();
+      const updatedEmail = {
+        ...state.emails[idx],
+        status: 'sent',
+        error: null,
+        providerMessageId: `<retry-${Date.now()}@brisas.cl>`,
+        sentAt: nowIso,
+      };
+      const nextEmails = [...state.emails];
+      nextEmails[idx] = updatedEmail;
+      const nextState = {
+        ...state,
+        emails: nextEmails,
+      };
+      saveAdminState(nextState);
+      bumpAdminStat(nextState, user.id, 'totalEmailsSent');
+      return { email: updatedEmail };
+    },
+  },
 };
+
+function sanitizeAdminUser(user) {
+  if (!user) return null;
+  const { password, ...safeUser } = user;
+  return safeUser;
+}
+
+function requireAdminContext() {
+  const state = syncAdminState();
+  const userIndex = state.users.findIndex((u) => u.id === state.sessionUserId);
+  const user = userIndex >= 0 ? state.users[userIndex] : null;
+  if (!user || !user.isActive) {
+    throw new ApiError(401, 'UNAUTHORIZED', 'Tu sesión expiró o no has iniciado sesión.');
+  }
+  return { state, user, userIndex };
+}
+
+function requireOwnerContext() {
+  const ctx = requireAdminContext();
+  if (ctx.user.role !== 'owner') {
+    throw new ApiError(403, 'FORBIDDEN', 'Solo el propietario tiene permiso para esta acción.');
+  }
+  return ctx;
+}
+
+function bumpAdminStat(state, userId, statKey) {
+  const current = state.statsByUserId?.[userId] || {
+    totalBookingsHandled: 0,
+    totalManualPaymentsRegistered: 0,
+    totalEmailsSent: 0,
+  };
+  saveAdminState({
+    ...state,
+    statsByUserId: {
+      ...state.statsByUserId,
+      [userId]: {
+        ...current,
+        [statKey]: Number(current[statKey] || 0) + 1,
+      },
+    },
+  });
+}
+
+function findAdminBooking(bookings, idOrCode) {
+  return bookings.find((b) => (b.id || `bkg-${b.code}`) === idOrCode || b.code === idOrCode) || null;
+}
+
+function findAdminBookingIndex(bookings, idOrCode) {
+  return bookings.findIndex((b) => (b.id || `bkg-${b.code}`) === idOrCode || b.code === idOrCode);
+}
+
+function computeBookingStatusCounts(bookings) {
+  const counts = {
+    all: bookings.length,
+    pending_payment: 0,
+    confirmed: 0,
+    completed: 0,
+    expired: 0,
+    cancelled: 0,
+  };
+  for (const b of bookings) {
+    if (counts[b.status] !== undefined) {
+      counts[b.status] += 1;
+    }
+  }
+  return counts;
+}
+
+function getAllowedNextStatuses(status) {
+  const map = {
+    pending_payment: [
+      {
+        status: 'confirmed',
+        label: 'Confirmada',
+        description: 'Confirma la reserva manualmente y mantiene las fechas bloqueadas.',
+      },
+      {
+        status: 'cancelled',
+        label: 'Cancelada',
+        description: 'Anula la reserva y libera las noches en el calendario.',
+      },
+      {
+        status: 'expired',
+        label: 'Expirada',
+        description: 'Marca la reserva como vencida por falta de pago.',
+      },
+    ],
+    confirmed: [
+      {
+        status: 'completed',
+        label: 'Completada',
+        description: 'Marca la estadía como finalizada tras el check-out.',
+      },
+      {
+        status: 'cancelled',
+        label: 'Cancelada',
+        description: 'Cancela una reserva confirmada y libera disponibilidad.',
+      },
+    ],
+    expired: [
+      {
+        status: 'pending_payment',
+        label: 'Pendiente de pago',
+        description: 'Reabre la retención temporal para que el cliente pague.',
+      },
+      {
+        status: 'confirmed',
+        label: 'Confirmada',
+        description: 'Confirma manualmente una reserva expirada.',
+      },
+      {
+        status: 'cancelled',
+        label: 'Cancelada',
+        description: 'Cierra definitivamente la reserva como cancelada.',
+      },
+    ],
+    completed: [
+      {
+        status: 'confirmed',
+        label: 'Confirmada',
+        description: 'Reabre la estadía al estado Confirmada.',
+      },
+    ],
+    cancelled: [
+      {
+        status: 'pending_payment',
+        label: 'Pendiente de pago',
+        description: 'Reactiva una reserva anulada para recibir pago.',
+      },
+    ],
+  };
+  return map[status] || [];
+}
+
+function recalculateBookingTotals(currentTotals, payments) {
+  const amountPaid = payments
+    .filter((p) => p.status === 'paid')
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  const total = Number(currentTotals?.total || 0);
+  return {
+    ...currentTotals,
+    amountPaid,
+    balanceDue: Math.max(0, total - amountPaid),
+  };
+}
+
+function formatAdminBookingSummary(record) {
+  const id = record.id || `bkg-${record.code}`;
+  return {
+    id,
+    code: record.code,
+    status: record.status,
+    source: record.source || 'web',
+    accommodation: record.accommodation,
+    checkIn: record.checkIn,
+    checkOut: record.checkOut,
+    nights: record.nights,
+    guests: record.guests,
+    customer: record.customer,
+    totals: record.totals,
+    paymentMode: record.paymentMode,
+    depositPercent: record.depositPercent || 50,
+    requiresAttention: Boolean(record.requiresAttention),
+    attentionReason: record.attentionReason || null,
+    expiresAt: record.expiresAt || null,
+    confirmedAt: record.confirmedAt || null,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt || record.createdAt,
+  };
+}
+
+function formatAdminBookingDetail(record, allEmails = []) {
+  const id = record.id || `bkg-${record.code}`;
+  const matchedEmails = allEmails.filter(
+    (e) => e.bookingId === id || e.bookingCode === record.code
+  );
+  return {
+    ...formatAdminBookingSummary(record),
+    extras: record.extras || [],
+    payments: (record.payments || []).map((p) => enrichPaymentItem(p, record)),
+    events: record.events || [],
+    emails: matchedEmails.length > 0 ? matchedEmails : record.emails || [],
+    customerNotes: record.customerNotes ?? record.notes ?? '',
+    adminNotes: record.adminNotes ?? '',
+    cancellationReason: record.cancellationReason || null,
+    priceBreakdown: {
+      lodgingTotal: record.totals?.lodgingTotal || 0,
+      extrasTotal: record.totals?.extrasTotal || 0,
+      discountTotal: record.totals?.discountTotal || 0,
+      total: record.totals?.total || 0,
+      depositPercent: record.depositPercent || 50,
+    },
+    allowedNextStatuses: getAllowedNextStatuses(record.status),
+    stayInfo: {
+      checkInTime: SITE_INFO.checkInTime,
+      checkOutTime: SITE_INFO.checkOutTime,
+      address: record.accommodation?.locationAddress || SITE_INFO.address,
+      whatsapp: SITE_INFO.whatsapp,
+    },
+  };
+}
+
+function enrichPaymentItem(p, booking) {
+  const bookingId = p.bookingId || booking.id || `bkg-${booking.code}`;
+  return {
+    ...p,
+    id: p.id || `pay-${booking.code}-${p.commerceOrder || Date.now()}`,
+    bookingId,
+    bookingCode: p.bookingCode || booking.code,
+    customerName: booking.customer?.fullName || '',
+    customerEmail: booking.customer?.email || '',
+    accommodationName: booking.accommodation?.name || '',
+  };
+}
+
+function collectAllPayments(bookings) {
+  const list = [];
+  for (const b of bookings) {
+    for (const p of b.payments || []) {
+      list.push(enrichPaymentItem(p, b));
+    }
+  }
+  return list.sort((a, b) =>
+    String(b.paidAt || b.createdAt || '').localeCompare(String(a.paidAt || a.createdAt || ''))
+  );
+}
+
+function findBookingByPaymentId(bookings, paymentId) {
+  for (let bookingIndex = 0; bookingIndex < bookings.length; bookingIndex += 1) {
+    const booking = bookings[bookingIndex];
+    const payments = booking.payments || [];
+    const paymentIndex = payments.findIndex((p, idx) => {
+      const pid = p.id || `pay-${booking.code}-${p.commerceOrder || idx}`;
+      return pid === paymentId;
+    });
+    if (paymentIndex !== -1) {
+      return {
+        bookingIndex,
+        paymentIndex,
+        booking,
+        payment: payments[paymentIndex],
+      };
+    }
+  }
+  return null;
+}
+
+function computePaymentsSummary(payments) {
+  let paidTotal = 0;
+  let pendingTotal = 0;
+  let refundedTotal = 0;
+  let paidCount = 0;
+  let pendingCount = 0;
+  let rejectedCount = 0;
+  const byProvider = { flow: 0, transfer: 0, cash: 0 };
+
+  for (const p of payments) {
+    const amt = Number(p.amount || 0);
+    if (p.status === 'paid') {
+      paidTotal += amt;
+      paidCount += 1;
+      if (byProvider[p.provider] !== undefined) {
+        byProvider[p.provider] += amt;
+      }
+    } else if (p.status === 'pending') {
+      pendingTotal += amt;
+      pendingCount += 1;
+    } else if (p.status === 'rejected') {
+      rejectedCount += 1;
+    } else if (p.status === 'refunded') {
+      refundedTotal += amt;
+    }
+  }
+
+  return {
+    paidTotal,
+    pendingTotal,
+    refundedTotal,
+    paidCount,
+    pendingCount,
+    rejectedCount,
+    count: payments.length,
+    byProvider,
+  };
+}
 
 function normalizeChatText(text) {
   return String(text || '')

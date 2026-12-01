@@ -88,6 +88,11 @@ export function parseEnv(rawEnv = process.env) {
     emptyToUndefined(rawEnv.API_PUBLIC_URL) ||
     (isVercel && vercelFallbackOrigin ? vercelFallbackOrigin : 'http://localhost:4000');
 
+  const adminSessionSecretInput =
+    emptyToUndefined(rawEnv.ADMIN_SESSION_SECRET) ||
+    emptyToUndefined(rawEnv.FLOW_SECRET_KEY) ||
+    'dev-admin-session-secret-min-16';
+
   const schema = z
     .object({
       NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -166,6 +171,16 @@ export function parseEnv(rawEnv = process.env) {
       EMAIL_ENABLED: boolFromEnv(true),
 
       SEED_ADMIN_EMAILS: z.string().default('riquelmeana214@gmail.com'),
+      ADMIN_SESSION_SECRET: z.string().min(16),
+      ADMIN_SESSION_HOURS: z.preprocess(
+        emptyToUndefined,
+        z.coerce.number().int().min(1).max(168).default(12)
+      ),
+      AUTH_DEV_BYPASS: boolFromEnv(!isProd),
+      ADMIN_INITIAL_PASSWORD: z.preprocess(
+        emptyToUndefined,
+        z.string().min(8).default('BrisasAdmin2026!')
+      ),
       CRON_SECRET: z.string().min(1).default('dev-cron-secret'),
 
       WHATSAPP_VERIFY_TOKEN: z.preprocess(
@@ -181,6 +196,14 @@ export function parseEnv(rawEnv = process.env) {
           code: z.ZodIssueCode.custom,
           path: ['FLOW_MOCK'],
           message: 'FLOW_MOCK=true está prohibido cuando NODE_ENV=production.',
+        });
+      }
+
+      if (data.NODE_ENV === 'production' && data.AUTH_DEV_BYPASS) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['AUTH_DEV_BYPASS'],
+          message: 'AUTH_DEV_BYPASS=true está prohibido cuando NODE_ENV=production.',
         });
       }
 
@@ -212,6 +235,7 @@ export function parseEnv(rawEnv = process.env) {
     DATABASE_URL_UNPOOLED: unpooledDatabaseUrl,
     CLIENT_PUBLIC_URL: clientPublicUrlInput,
     API_PUBLIC_URL: apiPublicUrlInput,
+    ADMIN_SESSION_SECRET: adminSessionSecretInput,
   });
 
   if (!result.success) {

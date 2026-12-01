@@ -102,11 +102,11 @@ export function extractBookingTokenFromCookie(req, expectedCode) {
   }
 }
 
-function shouldUseSecureCookie(req, config = env) {
+export function shouldUseSecureCookie(req, config = env) {
   return Boolean(config.FORCE_HTTPS || config.NODE_ENV === 'production' || isSecureRequest(req));
 }
 
-function appendSetCookieHeader(res, cookieString) {
+export function appendSetCookieHeader(res, cookieString) {
   if (typeof res.append === 'function') {
     res.append('Set-Cookie', cookieString);
     return;

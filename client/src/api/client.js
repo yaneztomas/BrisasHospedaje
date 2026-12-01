@@ -33,6 +33,10 @@ async function fetchJson(path, options = {}) {
     );
   }
 
+  if (res.status === 204 || res.status === 205) {
+    return null;
+  }
+
   if (!isJson && config.allowLocalFallback) {
     const invalidErr = new Error('Non-JSON response from API');
     invalidErr.isFallbackTrigger = true;
@@ -40,6 +44,16 @@ async function fetchJson(path, options = {}) {
   }
 
   return body;
+}
+
+function buildQueryString(params = {}) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === '') continue;
+    search.set(key, String(value));
+  }
+  const qs = search.toString();
+  return qs ? `?${qs}` : '';
 }
 
 function shouldFallback(err) {
@@ -234,6 +248,239 @@ export const api = {
         }),
       () => mockApi.createChatIncident(payload)
     );
+  },
+
+  admin: {
+    login(payload) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson('/admin/auth/login', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.login(payload)
+      );
+    },
+
+    devLogin(payload = {}) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson('/admin/auth/dev-login', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.devLogin(payload)
+      );
+    },
+
+    getMe() {
+      return withTransactionalFallback(
+        () => fetchJson('/admin/auth/me'),
+        () => mockApi.admin.getMe()
+      );
+    },
+
+    logout() {
+      return withTransactionalFallback(
+        () =>
+          fetchJson('/admin/auth/logout', {
+            method: 'POST',
+            body: JSON.stringify({}),
+          }),
+        () => mockApi.admin.logout()
+      );
+    },
+
+    getProfile() {
+      return withTransactionalFallback(
+        () => fetchJson('/admin/profile'),
+        () => mockApi.admin.getProfile()
+      );
+    },
+
+    updateProfile(payload) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson('/admin/profile', {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.updateProfile(payload)
+      );
+    },
+
+    changePassword(payload) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson('/admin/profile/password', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.changePassword(payload)
+      );
+    },
+
+    getTeam() {
+      return withTransactionalFallback(
+        () => fetchJson('/admin/team'),
+        () => mockApi.admin.getTeam()
+      );
+    },
+
+    createTeamMember(payload) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson('/admin/team', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.createTeamMember(payload)
+      );
+    },
+
+    updateTeamMember(id, payload) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson(`/admin/team/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.updateTeamMember(id, payload)
+      );
+    },
+
+    getOverview() {
+      return withTransactionalFallback(
+        () => fetchJson('/admin/overview'),
+        () => mockApi.admin.getOverview()
+      );
+    },
+
+    getBookings(filters = {}) {
+      const qs = buildQueryString(filters);
+      return withTransactionalFallback(
+        () => fetchJson(`/admin/bookings${qs}`),
+        () => mockApi.admin.getBookings(filters)
+      );
+    },
+
+    getBooking(id) {
+      return withTransactionalFallback(
+        () => fetchJson(`/admin/bookings/${encodeURIComponent(id)}`),
+        () => mockApi.admin.getBooking(id)
+      );
+    },
+
+    updateBooking(id, payload) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson(`/admin/bookings/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.updateBooking(id, payload)
+      );
+    },
+
+    changeBookingStatus(id, payload) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson(`/admin/bookings/${encodeURIComponent(id)}/status`, {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.changeBookingStatus(id, payload)
+      );
+    },
+
+    createManualPayment(id, payload) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson(`/admin/bookings/${encodeURIComponent(id)}/payments`, {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.createManualPayment(id, payload)
+      );
+    },
+
+    resendBookingEmail(id, payload) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson(`/admin/bookings/${encodeURIComponent(id)}/emails`, {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.resendBookingEmail(id, payload)
+      );
+    },
+
+    getPayments(filters = {}) {
+      const qs = buildQueryString(filters);
+      return withTransactionalFallback(
+        () => fetchJson(`/admin/payments${qs}`),
+        () => mockApi.admin.getPayments(filters)
+      );
+    },
+
+    voidPayment(id, payload) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson(`/admin/payments/${encodeURIComponent(id)}/void`, {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.voidPayment(id, payload)
+      );
+    },
+
+    refundPayment(id, payload) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson(`/admin/payments/${encodeURIComponent(id)}/refund`, {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.refundPayment(id, payload)
+      );
+    },
+
+    getEmails(filters = {}) {
+      const qs = buildQueryString(filters);
+      return withTransactionalFallback(
+        () => fetchJson(`/admin/emails${qs}`),
+        () => mockApi.admin.getEmails(filters)
+      );
+    },
+
+    getEmail(id) {
+      return withTransactionalFallback(
+        () => fetchJson(`/admin/emails/${encodeURIComponent(id)}`),
+        () => mockApi.admin.getEmail(id)
+      );
+    },
+
+    sendEmail(payload) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson('/admin/emails/send', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }),
+        () => mockApi.admin.sendEmail(payload)
+      );
+    },
+
+    retryEmail(id) {
+      return withTransactionalFallback(
+        () =>
+          fetchJson(`/admin/emails/${encodeURIComponent(id)}/retry`, {
+            method: 'POST',
+            body: JSON.stringify({}),
+          }),
+        () => mockApi.admin.retryEmail(id)
+      );
+    },
   },
 };
 
