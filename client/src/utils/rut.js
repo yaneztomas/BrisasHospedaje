@@ -14,8 +14,10 @@ export function formatRut(value) {
 }
 
 export function validateRut(value) {
-  const cleaned = cleanRut(value);
-  if (!cleaned) return true;
+  const raw = String(value ?? '').trim();
+  if (!raw) return true;
+  const cleaned = cleanRut(raw);
+  if (!cleaned) return false;
   if (!/^\d{7,8}[0-9K]$/.test(cleaned)) return false;
 
   const body = cleaned.slice(0, -1);

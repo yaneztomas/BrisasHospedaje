@@ -53,11 +53,24 @@ function normalizeHttpsOrigin(hostOrUrl) {
   return `https://${cleaned}`;
 }
 
+function collectHostsFromCandidate(candidate, targetSet) {
+  const cleaned = String(candidate || '').trim();
+  if (!cleaned) return;
+  try {
+    const normalized = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+    const url = new URL(normalized);
+    if (url.host) targetSet.add(url.host.toLowerCase());
+    if (url.hostname) targetSet.add(url.hostname.toLowerCase());
+  } catch {
+    // Ignore malformed origin candidates; Zod schema validates public URLs separately.
+  }
+}
+
 export function parseEnv(rawEnv = process.env) {
   const nodeEnv = rawEnv.NODE_ENV || 'development';
   const isProd = nodeEnv === 'production';
   const isTest = nodeEnv === 'test';
-  const isVercel = Boolean(rawEnv.VERCEL);
+  const isVercel = Boolean(rawEnv.VERCEL || rawEnv.VERCEL_ENV);
 
   const primaryDatabaseUrl =
     emptyToUndefined(rawEnv.DATABASE_URL) ||
@@ -88,10 +101,26 @@ export function parseEnv(rawEnv = process.env) {
     emptyToUndefined(rawEnv.API_PUBLIC_URL) ||
     (isVercel && vercelFallbackOrigin ? vercelFallbackOrigin : 'http://localhost:4000');
 
+  const hasDedicatedAdminSessionSecret = Boolean(emptyToUndefined(rawEnv.ADMIN_SESSION_SECRET));
+  const hasDedicatedBookingSessionSecret = Boolean(emptyToUndefined(rawEnv.BOOKING_SESSION_SECRET));
+  const hasCustomCronSecret = Boolean(
+    emptyToUndefined(rawEnv.CRON_SECRET) && rawEnv.CRON_SECRET !== 'dev-cron-secret'
+  );
+  const hasCustomWhatsappVerifyToken = Boolean(
+    emptyToUndefined(rawEnv.WHATSAPP_VERIFY_TOKEN) &&
+      rawEnv.WHATSAPP_VERIFY_TOKEN !== 'brisas-whatsapp-verify-token'
+  );
+
   const adminSessionSecretInput =
     emptyToUndefined(rawEnv.ADMIN_SESSION_SECRET) ||
     emptyToUndefined(rawEnv.FLOW_SECRET_KEY) ||
     'dev-admin-session-secret-min-16';
+
+  const bookingSessionSecretInput =
+    emptyToUndefined(rawEnv.BOOKING_SESSION_SECRET) ||
+    emptyToUndefined(rawEnv.ADMIN_SESSION_SECRET) ||
+    emptyToUndefined(rawEnv.FLOW_SECRET_KEY) ||
+    'dev-booking-session-secret-min-16';
 
   const schema = z
     .object({
@@ -149,7 +178,7 @@ export function parseEnv(rawEnv = process.env) {
       FLOW_API_URL: z.string().url().default('https://sandbox.flow.cl/api'),
       FLOW_API_KEY: z.string().min(1).default('demo-key'),
       FLOW_SECRET_KEY: z.string().min(8).default('demo-secret-key-min-16'),
-      FLOW_MOCK: boolFromEnv(!isProd),
+      FLOW_MOCK: boolFromEnv(false),
       FLOW_PAYMENT_METHOD: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).default(9)),
 
       SMTP_MODE: z.enum(['smtp', 'json']).default(isTest ? 'json' : 'smtp'),
@@ -172,11 +201,12 @@ export function parseEnv(rawEnv = process.env) {
 
       SEED_ADMIN_EMAILS: z.string().default('riquelmeana214@gmail.com'),
       ADMIN_SESSION_SECRET: z.string().min(16),
+      BOOKING_SESSION_SECRET: z.string().min(16),
       ADMIN_SESSION_HOURS: z.preprocess(
         emptyToUndefined,
         z.coerce.number().int().min(1).max(168).default(12)
       ),
-      AUTH_DEV_BYPASS: boolFromEnv(!isProd),
+      AUTH_DEV_BYPASS: boolFromEnv(false),
       ADMIN_INITIAL_PASSWORD: z.preprocess(
         emptyToUndefined,
         z.string().min(8).default('BrisasAdmin2026!')
@@ -187,6 +217,7 @@ export function parseEnv(rawEnv = process.env) {
         emptyToUndefined,
         z.string().min(1).default('brisas-whatsapp-verify-token')
       ),
+      WHATSAPP_APP_SECRET: z.preprocess(emptyToUndefined, z.string().trim().default('')),
       WHATSAPP_ACCESS_TOKEN: z.string().default(''),
       WHATSAPP_PHONE_NUMBER_ID: z.string().default(''),
     })
@@ -236,6 +267,7 @@ export function parseEnv(rawEnv = process.env) {
     CLIENT_PUBLIC_URL: clientPublicUrlInput,
     API_PUBLIC_URL: apiPublicUrlInput,
     ADMIN_SESSION_SECRET: adminSessionSecretInput,
+    BOOKING_SESSION_SECRET: bookingSessionSecretInput,
   });
 
   if (!result.success) {
@@ -249,6 +281,7 @@ export function parseEnv(rawEnv = process.env) {
   const resolvedDatabaseSsl =
     isNeon || shouldEnableSslByUrl(primaryDatabaseUrl) ? true : parsed.DATABASE_SSL;
   const normalizedClientUrl = parsed.CLIENT_PUBLIC_URL.replace(/\/+$/, '');
+  const normalizedApiUrl = parsed.API_PUBLIC_URL.replace(/\/+$/, '');
   const corsOrigins = parsed.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
@@ -261,15 +294,46 @@ export function parseEnv(rawEnv = process.env) {
     }
   }
 
+  const deduplicatedCorsOrigins = Array.from(new Set(corsOrigins));
+  const allowedHostsSet = new Set();
+  for (const candidate of [
+    normalizedClientUrl,
+    normalizedApiUrl,
+    ...deduplicatedCorsOrigins,
+    rawEnv.VERCEL_URL,
+    rawEnv.VERCEL_PROJECT_PRODUCTION_URL,
+  ]) {
+    collectHostsFromCandidate(candidate, allowedHostsSet);
+  }
+
+  if (isProd) {
+    const missingOrShared = [];
+    if (!hasDedicatedAdminSessionSecret) missingOrShared.push('ADMIN_SESSION_SECRET');
+    if (!hasDedicatedBookingSessionSecret) missingOrShared.push('BOOKING_SESSION_SECRET');
+    if (!parsed.WHATSAPP_APP_SECRET) missingOrShared.push('WHATSAPP_APP_SECRET');
+    if (!hasCustomWhatsappVerifyToken) missingOrShared.push('WHATSAPP_VERIFY_TOKEN');
+    if (!hasCustomCronSecret) missingOrShared.push('CRON_SECRET');
+    if (missingOrShared.length > 0 && parsed.LOG_LEVEL !== 'silent') {
+      console.warn(
+        `[brisas-env] Advertencia de seguridad en producción: configura secretos dedicados para ${missingOrShared.join(', ')}.`
+      );
+    }
+  }
+
   return {
     ...parsed,
     DATABASE_SSL: resolvedDatabaseSsl,
     IS_NEON: isNeon,
     IS_VERCEL: isVercel,
+    HAS_DEDICATED_ADMIN_SESSION_SECRET: hasDedicatedAdminSessionSecret,
+    HAS_DEDICATED_BOOKING_SESSION_SECRET: hasDedicatedBookingSessionSecret,
+    HAS_CUSTOM_CRON_SECRET: hasCustomCronSecret,
+    HAS_CUSTOM_WHATSAPP_VERIFY_TOKEN: hasCustomWhatsappVerifyToken,
     CLIENT_PUBLIC_URL: normalizedClientUrl,
-    API_PUBLIC_URL: parsed.API_PUBLIC_URL.replace(/\/+$/, ''),
+    API_PUBLIC_URL: normalizedApiUrl,
     FLOW_API_URL: parsed.FLOW_API_URL.replace(/\/+$/, ''),
-    CORS_ORIGINS_LIST: Array.from(new Set(corsOrigins)),
+    CORS_ORIGINS_LIST: deduplicatedCorsOrigins,
+    ALLOWED_HOSTS_LIST: Array.from(allowedHostsSet),
     SEED_ADMIN_EMAILS_LIST: parsed.SEED_ADMIN_EMAILS.split(',')
       .map((email) => email.trim().toLowerCase())
       .filter(Boolean),

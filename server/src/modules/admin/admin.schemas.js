@@ -164,7 +164,16 @@ export const transitionBookingStatusBodySchema = z
     reason: optionalNullableText(500),
     notifyCustomer: z.boolean().optional().default(true),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.status === 'cancelled' && (!data.reason || data.reason.trim().length < 3)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['reason'],
+        message: 'Debes indicar un motivo de al menos 3 caracteres para cancelar la reserva.',
+      });
+    }
+  });
 
 export const createManualPaymentBodySchema = z
   .object({

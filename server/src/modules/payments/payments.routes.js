@@ -96,8 +96,8 @@ export function createPaymentsRouter() {
     res.redirect(303, buildReturnRedirectUrl(outcome));
   });
 
-  router.get('/payments/flow/return', handleReturn);
-  router.post('/payments/flow/return', handleReturn);
+  router.get('/payments/flow/return', webhookLimiter, handleReturn);
+  router.post('/payments/flow/return', webhookLimiter, handleReturn);
 
   if (isMockAllowed) {
     router.get(

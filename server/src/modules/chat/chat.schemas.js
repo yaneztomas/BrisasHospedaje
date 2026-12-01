@@ -6,6 +6,18 @@ const emptyToUndefined = (val) => {
   return trimmed === '' ? undefined : trimmed;
 };
 
+export const INCIDENT_CATEGORIES = [
+  'agua_caliente',
+  'acceso_llaves',
+  'urgente',
+  'wifi_tv',
+  'electricidad',
+  'limpieza',
+  'equipamiento',
+  'reserva_pago',
+  'otro',
+];
+
 export const postChatMessageBodySchema = z.object({
   sessionToken: z.preprocess(
     emptyToUndefined,
@@ -49,16 +61,15 @@ export const createIncidentBodySchema = z.preprocess(
         .regex(/^BQ-[A-Z0-9]{6}$/, 'Código de reserva inválido (ej: BQ-7K3M9P).')
         .optional()
     ),
-    category: z
-      .string()
-      .trim()
-      .min(2, 'Selecciona una categoría.')
-      .max(64),
+    category: z.enum(INCIDENT_CATEGORIES, {
+      errorMap: () => ({ message: 'Selecciona una categoría válida.' }),
+    }),
     customerName: z
       .string()
       .trim()
       .min(2, 'Ingresa tu nombre.')
-      .max(120),
+      .max(120)
+      .transform((val) => val.replace(/[\r\n]+/g, ' ').trim()),
     customerPhone: z
       .string()
       .trim()
@@ -77,3 +88,30 @@ export const createIncidentBodySchema = z.preprocess(
       .max(2000, 'La descripción no puede superar los 2000 caracteres.'),
   })
 );
+
+export const whatsappWebhookBodySchema = z
+  .object({
+    object: z.string().max(64).optional(),
+    entry: z
+      .array(
+        z
+          .object({
+            id: z.string().max(128).optional(),
+            changes: z
+              .array(
+                z
+                  .object({
+                    field: z.string().max(64).optional(),
+                    value: z.record(z.unknown()).optional(),
+                  })
+                  .passthrough()
+              )
+              .max(50)
+              .optional(),
+          })
+          .passthrough()
+      )
+      .max(50)
+      .optional(),
+  })
+  .strict();

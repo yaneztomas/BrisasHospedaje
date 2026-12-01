@@ -1,5 +1,17 @@
 import { config } from '@/config';
-import { ApiError, mockApi } from '@/api/mockApi';
+import { ApiError } from '@/api/apiError';
+
+let mockApiPromise = null;
+
+async function loadMockApi() {
+  if (import.meta.env.PROD && import.meta.env.MODE !== 'test') {
+    throw new ApiError(503, 'API_UNAVAILABLE', 'El servidor no está disponible en este momento.');
+  }
+  if (!mockApiPromise) {
+    mockApiPromise = import('@/api/mockApi').then((mod) => mod.mockApi);
+  }
+  return mockApiPromise;
+}
 
 async function fetchJson(path, options = {}) {
   const url = `${config.apiBaseUrl}${path}`;
@@ -105,21 +117,21 @@ export const api = {
   getLocations() {
     return withFallback(
       () => fetchJson('/locations'),
-      () => mockApi.getLocations()
+      async () => (await loadMockApi()).getLocations()
     );
   },
 
   getAccommodations() {
     return withFallback(
       () => fetchJson('/accommodations'),
-      () => mockApi.getAccommodations()
+      async () => (await loadMockApi()).getAccommodations()
     );
   },
 
   getAccommodation(slug) {
     return withFallback(
       () => fetchJson(`/accommodations/${encodeURIComponent(slug)}`),
-      () => mockApi.getAccommodation(slug)
+      async () => (await loadMockApi()).getAccommodation(slug)
     );
   },
 
@@ -130,28 +142,28 @@ export const api = {
     const qs = params.toString() ? `?${params.toString()}` : '';
     return withFallback(
       () => fetchJson(`/accommodations/${encodeURIComponent(slug)}/availability${qs}`),
-      () => mockApi.getAvailability(slug, from, to)
+      async () => (await loadMockApi()).getAvailability(slug, from, to)
     );
   },
 
   getExtras() {
     return withFallback(
       () => fetchJson('/extras'),
-      () => mockApi.getExtras()
+      async () => (await loadMockApi()).getExtras()
     );
   },
 
   getReviews() {
     return withFallback(
       () => fetchJson('/reviews'),
-      () => mockApi.getReviews()
+      async () => (await loadMockApi()).getReviews()
     );
   },
 
   getConfig() {
     return withFallback(
       () => fetchJson('/config'),
-      () => mockApi.getPublicConfig()
+      async () => (await loadMockApi()).getPublicConfig()
     );
   },
 
@@ -162,7 +174,7 @@ export const api = {
           method: 'POST',
           body: JSON.stringify(payload),
         }),
-      () => mockApi.postQuote(payload)
+      async () => (await loadMockApi()).postQuote(payload)
     );
   },
 
@@ -175,7 +187,7 @@ export const api = {
           headers,
           body: JSON.stringify(payload),
         }),
-      () => mockApi.createBooking(payload, idempotencyKey)
+      async () => (await loadMockApi()).createBooking(payload, idempotencyKey)
     );
   },
 
@@ -186,7 +198,7 @@ export const api = {
           method: 'POST',
           body: JSON.stringify({ token }),
         }),
-      () => mockApi.establishBookingSession(code, token)
+      async () => (await loadMockApi()).establishBookingSession(code, token)
     );
   },
 
@@ -198,7 +210,7 @@ export const api = {
           method: 'POST',
           headers,
         }),
-      () => mockApi.retryBookingPayment(code, accessToken)
+      async () => (await loadMockApi()).retryBookingPayment(code, accessToken)
     );
   },
 
@@ -209,7 +221,7 @@ export const api = {
           method: 'POST',
           body: JSON.stringify(payload),
         }),
-      () => mockApi.simulateFlowPayment(payload)
+      async () => (await loadMockApi()).simulateFlowPayment(payload)
     );
   },
 
@@ -217,7 +229,7 @@ export const api = {
     const headers = accessToken ? { 'X-Booking-Token': accessToken } : {};
     return withTransactionalFallback(
       () => fetchJson(`/bookings/${encodeURIComponent(code)}`, { headers }),
-      () => mockApi.getBooking(code, accessToken)
+      async () => (await loadMockApi()).getBooking(code, accessToken)
     );
   },
 
@@ -228,14 +240,14 @@ export const api = {
           method: 'POST',
           body: JSON.stringify(payload),
         }),
-      () => mockApi.sendChatMessage(payload)
+      async () => (await loadMockApi()).sendChatMessage(payload)
     );
   },
 
   getChatSession(token) {
     return withChatFallback(
       () => fetchJson(`/chat/sessions/${encodeURIComponent(token)}`),
-      () => mockApi.getChatSession(token)
+      async () => (await loadMockApi()).getChatSession(token)
     );
   },
 
@@ -246,7 +258,7 @@ export const api = {
           method: 'POST',
           body: JSON.stringify(payload),
         }),
-      () => mockApi.createChatIncident(payload)
+      async () => (await loadMockApi()).createChatIncident(payload)
     );
   },
 
@@ -258,7 +270,7 @@ export const api = {
             method: 'POST',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.login(payload)
+        async () => (await loadMockApi()).admin.login(payload)
       );
     },
 
@@ -269,14 +281,14 @@ export const api = {
             method: 'POST',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.devLogin(payload)
+        async () => (await loadMockApi()).admin.devLogin(payload)
       );
     },
 
     getMe() {
       return withTransactionalFallback(
         () => fetchJson('/admin/auth/me'),
-        () => mockApi.admin.getMe()
+        async () => (await loadMockApi()).admin.getMe()
       );
     },
 
@@ -287,14 +299,14 @@ export const api = {
             method: 'POST',
             body: JSON.stringify({}),
           }),
-        () => mockApi.admin.logout()
+        async () => (await loadMockApi()).admin.logout()
       );
     },
 
     getProfile() {
       return withTransactionalFallback(
         () => fetchJson('/admin/profile'),
-        () => mockApi.admin.getProfile()
+        async () => (await loadMockApi()).admin.getProfile()
       );
     },
 
@@ -305,7 +317,7 @@ export const api = {
             method: 'PATCH',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.updateProfile(payload)
+        async () => (await loadMockApi()).admin.updateProfile(payload)
       );
     },
 
@@ -316,14 +328,14 @@ export const api = {
             method: 'POST',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.changePassword(payload)
+        async () => (await loadMockApi()).admin.changePassword(payload)
       );
     },
 
     getTeam() {
       return withTransactionalFallback(
         () => fetchJson('/admin/team'),
-        () => mockApi.admin.getTeam()
+        async () => (await loadMockApi()).admin.getTeam()
       );
     },
 
@@ -334,7 +346,7 @@ export const api = {
             method: 'POST',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.createTeamMember(payload)
+        async () => (await loadMockApi()).admin.createTeamMember(payload)
       );
     },
 
@@ -345,14 +357,14 @@ export const api = {
             method: 'PATCH',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.updateTeamMember(id, payload)
+        async () => (await loadMockApi()).admin.updateTeamMember(id, payload)
       );
     },
 
     getOverview() {
       return withTransactionalFallback(
         () => fetchJson('/admin/overview'),
-        () => mockApi.admin.getOverview()
+        async () => (await loadMockApi()).admin.getOverview()
       );
     },
 
@@ -360,14 +372,14 @@ export const api = {
       const qs = buildQueryString(filters);
       return withTransactionalFallback(
         () => fetchJson(`/admin/bookings${qs}`),
-        () => mockApi.admin.getBookings(filters)
+        async () => (await loadMockApi()).admin.getBookings(filters)
       );
     },
 
     getBooking(id) {
       return withTransactionalFallback(
         () => fetchJson(`/admin/bookings/${encodeURIComponent(id)}`),
-        () => mockApi.admin.getBooking(id)
+        async () => (await loadMockApi()).admin.getBooking(id)
       );
     },
 
@@ -378,7 +390,7 @@ export const api = {
             method: 'PATCH',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.updateBooking(id, payload)
+        async () => (await loadMockApi()).admin.updateBooking(id, payload)
       );
     },
 
@@ -389,7 +401,7 @@ export const api = {
             method: 'POST',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.changeBookingStatus(id, payload)
+        async () => (await loadMockApi()).admin.changeBookingStatus(id, payload)
       );
     },
 
@@ -400,7 +412,7 @@ export const api = {
             method: 'POST',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.createManualPayment(id, payload)
+        async () => (await loadMockApi()).admin.createManualPayment(id, payload)
       );
     },
 
@@ -411,7 +423,7 @@ export const api = {
             method: 'POST',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.resendBookingEmail(id, payload)
+        async () => (await loadMockApi()).admin.resendBookingEmail(id, payload)
       );
     },
 
@@ -419,7 +431,7 @@ export const api = {
       const qs = buildQueryString(filters);
       return withTransactionalFallback(
         () => fetchJson(`/admin/payments${qs}`),
-        () => mockApi.admin.getPayments(filters)
+        async () => (await loadMockApi()).admin.getPayments(filters)
       );
     },
 
@@ -430,7 +442,7 @@ export const api = {
             method: 'POST',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.voidPayment(id, payload)
+        async () => (await loadMockApi()).admin.voidPayment(id, payload)
       );
     },
 
@@ -441,7 +453,7 @@ export const api = {
             method: 'POST',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.refundPayment(id, payload)
+        async () => (await loadMockApi()).admin.refundPayment(id, payload)
       );
     },
 
@@ -449,14 +461,14 @@ export const api = {
       const qs = buildQueryString(filters);
       return withTransactionalFallback(
         () => fetchJson(`/admin/emails${qs}`),
-        () => mockApi.admin.getEmails(filters)
+        async () => (await loadMockApi()).admin.getEmails(filters)
       );
     },
 
     getEmail(id) {
       return withTransactionalFallback(
         () => fetchJson(`/admin/emails/${encodeURIComponent(id)}`),
-        () => mockApi.admin.getEmail(id)
+        async () => (await loadMockApi()).admin.getEmail(id)
       );
     },
 
@@ -467,7 +479,7 @@ export const api = {
             method: 'POST',
             body: JSON.stringify(payload),
           }),
-        () => mockApi.admin.sendEmail(payload)
+        async () => (await loadMockApi()).admin.sendEmail(payload)
       );
     },
 
@@ -478,7 +490,7 @@ export const api = {
             method: 'POST',
             body: JSON.stringify({}),
           }),
-        () => mockApi.admin.retryEmail(id)
+        async () => (await loadMockApi()).admin.retryEmail(id)
       );
     },
   },

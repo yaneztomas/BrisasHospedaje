@@ -12,9 +12,13 @@ const CATEGORY_LABELS = {
   otro: 'Otro',
 };
 
+function sanitizeHeaderValue(value) {
+  return String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+}
+
 function formatCategoryLabel(category) {
   const key = String(category || '').trim().toLowerCase();
-  return CATEGORY_LABELS[key] || String(category || 'General');
+  return CATEGORY_LABELS[key] || sanitizeHeaderValue(category) || 'General';
 }
 
 function buildCustomerWhatsappLink(phone, ticketCode) {
@@ -57,7 +61,10 @@ export function renderOwnerIncidentAlert(data) {
   const resolvedWhatsappUrl =
     whatsappUrl || buildCustomerWhatsappLink(customerPhone, ticketCode) || 'https://wa.me/56962505955';
 
-  const subject = `[Incidencia ${priorityLabel}] ${ticketCode} · ${categoryLabel} (${customerName})`;
+  const safeTicketCode = sanitizeHeaderValue(ticketCode);
+  const safeCustomerName = sanitizeHeaderValue(customerName);
+  const safeCategoryLabel = sanitizeHeaderValue(categoryLabel);
+  const subject = `[Incidencia ${priorityLabel}] ${safeTicketCode} · ${safeCategoryLabel} (${safeCustomerName})`;
 
   const bannerBg = isHighPriority ? '#fef2f2' : '#fffbeb';
   const bannerBorder = isHighPriority ? '#fecaca' : '#fde68a';

@@ -86,7 +86,7 @@ export function verifyAdminPassword(password, storedHash) {
  * Signs an HMAC-SHA256 admin session token (`base64url(payload).base64url(sig)`).
  */
 export function signAdminSessionToken(
-  { sub, email, role, pv = 'init' },
+  { sub, email, role, pv = 'init', sv = 1 },
   secret = env.ADMIN_SESSION_SECRET,
   ttlHours = env.ADMIN_SESSION_HOURS
 ) {
@@ -98,12 +98,14 @@ export function signAdminSessionToken(
   const resolvedHours =
     ttlHours === undefined || ttlHours === null ? 12 : Number(ttlHours);
   const exp = nowSec + Math.trunc(resolvedHours * 3600);
+  const resolvedSv = Number.isInteger(Number(sv)) && Number(sv) > 0 ? Math.trunc(Number(sv)) : 1;
 
   const payload = {
     sub: String(sub),
     email: String(email).trim().toLowerCase(),
     role: String(role),
     pv: String(pv || 'init'),
+    sv: resolvedSv,
     iat: nowSec,
     exp,
   };
@@ -171,6 +173,10 @@ export function verifyAdminSessionToken(token, secret = env.ADMIN_SESSION_SECRET
       return null;
     }
 
+    parsed.sv = Number.isInteger(Number(parsed.sv)) && Number(parsed.sv) > 0
+      ? Math.trunc(Number(parsed.sv))
+      : 1;
+
     return parsed;
   } catch {
     return null;
@@ -193,7 +199,7 @@ export function extractAdminSessionToken(req) {
 }
 
 /**
- * Writes the HttpOnly, SameSite=Lax admin session cookie scoped to /api/admin.
+ * Writes the HttpOnly, SameSite=Strict admin session cookie scoped to /api/admin.
  */
 export function setAdminSessionCookie(req, res, token, config = env) {
   if (!token) {
@@ -206,7 +212,7 @@ export function setAdminSessionCookie(req, res, token, config = env) {
     'Path=/api/admin',
     `Max-Age=${maxAge}`,
     'HttpOnly',
-    'SameSite=Lax',
+    'SameSite=Strict',
   ];
 
   if (shouldUseSecureCookie(req, config)) {
@@ -225,7 +231,7 @@ export function clearAdminSessionCookie(req, res, config = env) {
     'Path=/api/admin',
     'Max-Age=0',
     'HttpOnly',
-    'SameSite=Lax',
+    'SameSite=Strict',
   ];
 
   if (shouldUseSecureCookie(req, config)) {

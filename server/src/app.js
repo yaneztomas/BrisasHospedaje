@@ -12,6 +12,7 @@ import { createAvailabilityRouter } from './modules/availability/availability.ro
 import { createBookingsRouter } from './modules/bookings/bookings.routes.js';
 import { createChatRouter } from './modules/chat/chat.routes.js';
 import { createConfigRouter } from './modules/config/config.routes.js';
+import { createCronRouter } from './modules/cron/cron.routes.js';
 import { createPaymentsRouter } from './modules/payments/payments.routes.js';
 import { createPricingRouter } from './modules/pricing/pricing.routes.js';
 
@@ -61,7 +62,14 @@ export function createApp() {
     })
   );
 
-  app.use(express.json({ limit: '100kb' }));
+  app.use(
+    express.json({
+      limit: '100kb',
+      verify(req, _res, buf) {
+        req.rawBody = buf;
+      },
+    })
+  );
   app.use('/api/payments/flow', express.urlencoded({ extended: false, limit: '32kb' }));
   app.use('/api/dev/flow', express.urlencoded({ extended: false, limit: '32kb' }));
 
@@ -74,6 +82,7 @@ export function createApp() {
   api.use(createPaymentsRouter());
   api.use(createChatRouter());
   api.use(createAdminRouter());
+  api.use(createCronRouter());
 
   app.use('/api', api);
 

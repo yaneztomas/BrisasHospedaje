@@ -1,6 +1,7 @@
 import { env } from '../config/env.js';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '::ffff:127.0.0.1']);
+const VALID_HOST_HEADER_RE = /^[a-z0-9.-]+(?::\d{1,5})?$/i;
 
 export function isSecureRequest(req) {
   if (req?.secure || req?.socket?.encrypted) {
@@ -40,6 +41,35 @@ export function createEnforceHttpsMiddleware(config = env) {
     const method = String(req.method || 'GET').toUpperCase();
     const rawHost = String(req.headers?.host || '').trim();
     const safeHost = rawHost.replace(/[\r\n]/g, '');
+
+    if (safeHost) {
+      if (!VALID_HOST_HEADER_RE.test(safeHost)) {
+        return res.status(400).json({
+          error: {
+            code: 'INVALID_HOST',
+            message: 'Encabezado Host inválido.',
+            requestId: req.id || null,
+          },
+        });
+      }
+
+      const allowedHosts = Array.isArray(config.ALLOWED_HOSTS_LIST)
+        ? config.ALLOWED_HOSTS_LIST
+        : [];
+      if (allowedHosts.length > 0) {
+        const lowerHost = safeHost.toLowerCase();
+        const hostnameOnly = lowerHost.split(':')[0];
+        if (!allowedHosts.includes(lowerHost) && !allowedHosts.includes(hostnameOnly)) {
+          return res.status(400).json({
+            error: {
+              code: 'INVALID_HOST',
+              message: 'Encabezado Host no permitido.',
+              requestId: req.id || null,
+            },
+          });
+        }
+      }
+    }
 
     if ((method === 'GET' || method === 'HEAD') && safeHost) {
       const targetUrl = `https://${safeHost}${req.originalUrl || req.url || '/'}`;

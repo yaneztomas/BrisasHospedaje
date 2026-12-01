@@ -217,8 +217,9 @@ test('admin session tokens sign, verify, reject tampering/expiry, and configure 
     'utf8'
   ).toString('base64url');
   assert.equal(verifyAdminSessionToken(`${flippedPayload}.${sigPart}`, TEST_SECRET), null);
+  const corruptedChar = sigPart.endsWith('A') ? 'B' : 'A';
   assert.equal(
-    verifyAdminSessionToken(`${payloadPart}.${sigPart.slice(0, -1)}A`, TEST_SECRET),
+    verifyAdminSessionToken(`${payloadPart}.${sigPart.slice(0, -1)}${corruptedChar}`, TEST_SECRET),
     null
   );
 
@@ -239,7 +240,7 @@ test('admin session tokens sign, verify, reject tampering/expiry, and configure 
   assert.ok(prodCookie.startsWith(`${ADMIN_SESSION_COOKIE}=`));
   assert.ok(prodCookie.includes('Path=/api/admin'));
   assert.ok(prodCookie.includes('HttpOnly'));
-  assert.ok(prodCookie.includes('SameSite=Lax'));
+  assert.ok(prodCookie.includes('SameSite=Strict'));
   assert.ok(prodCookie.includes('Secure'));
 
   const extracted = extractAdminSessionToken({
@@ -1371,7 +1372,7 @@ test('createApp mounts /api/admin cleanly without leaking csrfGuard to public ro
 
   const publicBookingRes = await new Promise((resolve) => {
     const rawJson = JSON.stringify({});
-    const streamReq = Readable.from([rawJson]);
+    const streamReq = Readable.from([Buffer.from(rawJson, 'utf8')]);
     const { req: baseReq, res } = createMockReqRes({
       method: 'POST',
       url: '/api/bookings',

@@ -51,7 +51,7 @@ export function createRequireAdmin({ dbQuery = defaultQuery, config = env } = {}
       const { rows } = await dbQuery(
         `
         SELECT id, email, full_name, picture_url, role, is_active,
-               phone, job_title, notes, password_updated_at,
+               phone, job_title, notes, password_updated_at, session_version,
                last_login_at, created_at, updated_at
         FROM admin_users
         WHERE id = $1
@@ -71,6 +71,11 @@ export function createRequireAdmin({ dbQuery = defaultQuery, config = env } = {}
       const currentPv = getPasswordVersion(row.password_updated_at);
       if (!safeEqualText(String(payload.pv || ''), currentPv)) {
         return next(unauthorized('Tu sesión expiró por un cambio de contraseña. Inicia sesión nuevamente.'));
+      }
+
+      const currentSv = Number(row.session_version ?? 1);
+      if (Number(payload.sv ?? 1) !== currentSv) {
+        return next(unauthorized('Tu sesión fue cerrada o revocada. Inicia sesión nuevamente.'));
       }
 
       req.admin = formatAdminUser(row);

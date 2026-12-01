@@ -83,5 +83,9 @@ export async function getBusinessSettings(dbClient = null) {
   if (dbClient) {
     return load(dbClient);
   }
-  return getOrSet('settings:business', env.CATALOG_CACHE_TTL_MS, () => load(null));
+  return getOrSet(
+    'settings:business',
+    Math.min(env.CATALOG_CACHE_TTL_MS, 60_000),
+    () => load(null)
+  );
 }

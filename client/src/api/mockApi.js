@@ -1,3 +1,4 @@
+import { ApiError } from '@/api/apiError';
 import {
   ACCOMMODATIONS,
   EXTRAS,
@@ -27,15 +28,7 @@ const STORAGE_KEY = 'brisas_mock_bookings_v1';
 const CHAT_STORAGE_KEY = 'brisas_mock_chat_sessions_v1';
 const ADMIN_STORAGE_KEY = 'brisas_mock_admin_v1';
 
-export class ApiError extends Error {
-  constructor(status, code, message, details = null) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
-}
+export { ApiError };
 
 function readPersistedBookings() {
   try {
@@ -2059,20 +2052,8 @@ function getAllowedNextStatuses(status) {
         description: 'Cierra definitivamente la reserva como cancelada.',
       },
     ],
-    completed: [
-      {
-        status: 'confirmed',
-        label: 'Confirmada',
-        description: 'Reabre la estadía al estado Confirmada.',
-      },
-    ],
-    cancelled: [
-      {
-        status: 'pending_payment',
-        label: 'Pendiente de pago',
-        description: 'Reactiva una reserva anulada para recibir pago.',
-      },
-    ],
+    completed: [],
+    cancelled: [],
   };
   return map[status] || [];
 }

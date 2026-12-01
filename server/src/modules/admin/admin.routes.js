@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { env } from '../../config/env.js';
 import { query as defaultQuery } from '../../db/pool.js';
-import { clearAdminSessionCookie, setAdminSessionCookie } from '../../lib/adminAuth.js';
+import {
+  clearAdminSessionCookie,
+  extractAdminSessionToken,
+  setAdminSessionCookie,
+  verifyAdminSessionToken,
+} from '../../lib/adminAuth.js';
 import { asyncHandler } from '../../middleware/asyncHandler.js';
 import { csrfGuard } from '../../middleware/csrfGuard.js';
 import { adminApiLimiter, adminLoginLimiter } from '../../middleware/rateLimits.js';
@@ -77,10 +82,23 @@ export function createAdminRouter({
     })
   );
 
-  adminRouter.post('/auth/logout', (req, res) => {
-    clearAdminSessionCookie(req, res, config);
-    res.status(204).end();
-  });
+  adminRouter.post(
+    '/auth/logout',
+    asyncHandler(async (req, res) => {
+      const sessionSecret = config.ADMIN_SESSION_SECRET || env.ADMIN_SESSION_SECRET;
+      const token = extractAdminSessionToken(req);
+      const payload = verifyAdminSessionToken(token, sessionSecret);
+      if (payload?.sub && typeof adminService.logoutAdmin === 'function') {
+        try {
+          await adminService.logoutAdmin(payload.sub);
+        } catch {
+          // Always clear cookie even if session version bump cannot be persisted.
+        }
+      }
+      clearAdminSessionCookie(req, res, config);
+      res.status(204).end();
+    })
+  );
 
   adminRouter.use(requireAdmin);
 

@@ -5,6 +5,7 @@ import test from 'node:test';
 import express from 'express';
 import nodemailer from 'nodemailer';
 import { createApp } from '../src/app.js';
+import { parseEnv } from '../src/config/env.js';
 import {
   ADMIN_SESSION_COOKIE,
   getPasswordVersion,
@@ -13,13 +14,22 @@ import {
   signAdminSessionToken,
   verifyAdminSessionToken,
 } from '../src/lib/adminAuth.js';
+import {
+  createSignedBookingSessionToken,
+  verifySignedBookingSessionToken,
+} from '../src/lib/bookingCookie.js';
 import { addDays, diffDays, eachNight } from '../src/lib/dates.js';
 import { AppError } from '../src/lib/errors.js';
 import { calculateQuote } from '../src/lib/money.js';
 import { csrfGuard } from '../src/middleware/csrfGuard.js';
+import { createEnforceHttpsMiddleware } from '../src/middleware/enforceHttps.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
+import { createRequireAdmin } from '../src/middleware/requireAdmin.js';
 import { createAdminRouter } from '../src/modules/admin/admin.routes.js';
-import { sendCustomEmailBodySchema } from '../src/modules/admin/admin.schemas.js';
+import {
+  sendCustomEmailBodySchema,
+  transitionBookingStatusBodySchema,
+} from '../src/modules/admin/admin.schemas.js';
 import { createAdminService } from '../src/modules/admin/admin.service.js';
 import {
   BOOKING_STATUS_META,
@@ -27,7 +37,11 @@ import {
   canTransitionBookingStatus,
   getAllowedNextStatuses,
 } from '../src/modules/admin/bookingStatus.js';
+import { createChatRouter, verifyWhatsAppSignature } from '../src/modules/chat/chat.routes.js';
+import { createIncidentBodySchema } from '../src/modules/chat/chat.schemas.js';
+import { createCronRouter } from '../src/modules/cron/cron.routes.js';
 import { createEmailService } from '../src/modules/emails/email.service.js';
+import { renderOwnerIncidentAlert } from '../src/modules/emails/templates/ownerIncidentAlert.js';
 
 const TEST_ADMIN_SECRET = 'qa-admin-session-secret-0123456789abcdef';
 
@@ -53,7 +67,7 @@ function createMockReqRes({
     path: url.split('?')[0],
     headers: normalizedHeaders,
     body,
-    query,
+    ...(query !== undefined && query !== null ? { query } : {}),
     params,
     ip: '127.0.0.1',
     app: { get: () => false },
@@ -99,6 +113,10 @@ function createMockReqRes({
     },
     setHeader(name, value) {
       resHeaders.set(name.toLowerCase(), value);
+      return this;
+    },
+    type(mimeType) {
+      resHeaders.set('content-type', mimeType);
       return this;
     },
     getHeader(name) {
@@ -152,6 +170,7 @@ function invokeAppWithoutSocket(app, { method = 'GET', url = '/', headers = {}, 
       url,
       originalUrl: url,
       headers: reqHeaders,
+      query: null,
     });
 
     const req =
@@ -461,6 +480,11 @@ function createAdminStateHarness() {
       if (found) found.last_login_at = new Date();
       return { rows: found ? [{ ...found }] : [] };
     }
+    if (sql.includes('UPDATE admin_users') && sql.includes('session_version = COALESCE(session_version, 1) + 1')) {
+      const found = state.adminUsers.find((u) => u.id === params[0]);
+      if (found) found.session_version = Number(found.session_version ?? 1) + 1;
+      return { rows: found ? [{ ...found }] : [] };
+    }
     if (sql.includes('UPDATE admin_users') && sql.includes('SET ')) {
       const found = state.adminUsers.find((u) => u.id === params[0]);
       if (!found) return { rows: [] };
@@ -511,6 +535,14 @@ function createAdminStateHarness() {
     if (sql.startsWith('UPDATE bookings SET amount_paid = $2')) {
       const found = state.bookings.find((b) => b.id === params[0]);
       if (found) found.amount_paid = params[1];
+      return { rows: [] };
+    }
+    if (sql.includes('UPDATE bookings') && sql.includes('SET requires_attention = true')) {
+      const found = state.bookings.find((b) => b.id === params[0]);
+      if (found) {
+        found.requires_attention = true;
+        found.attention_reason = params[1];
+      }
       return { rows: [] };
     }
     if (sql.includes('UPDATE payments') && sql.includes('SET status = $2::payment_status')) {
@@ -1532,4 +1564,394 @@ test('[Caja Negra] Admin API validation & state-conflict contract: invalid UUID 
   });
   assert.equal(revertConfirmed.statusCode, 409);
   assert.equal(revertConfirmed.body.error.code, 'INVALID_STATUS_TRANSITION');
+});
+
+// ============================================================================
+// HARDENING REGRESSION TESTS (QA REPORT REMEDIATION)
+// ============================================================================
+
+test('[Hardening] parseEnv: FLOW_MOCK and AUTH_DEV_BYPASS default to false and ALLOWED_HOSTS_LIST is derived', () => {
+  const devEnv = parseEnv({
+    NODE_ENV: 'development',
+    CLIENT_PUBLIC_URL: 'https://brisashospedaje.vercel.app',
+    API_PUBLIC_URL: 'https://api.brisashospedaje.cl',
+    BOOKING_SESSION_SECRET: 'booking-dedicated-secret-0123456789',
+  });
+  assert.equal(devEnv.FLOW_MOCK, false);
+  assert.equal(devEnv.AUTH_DEV_BYPASS, false);
+  assert.equal(devEnv.BOOKING_SESSION_SECRET, 'booking-dedicated-secret-0123456789');
+  assert.ok(devEnv.ALLOWED_HOSTS_LIST.includes('brisashospedaje.vercel.app'));
+  assert.ok(devEnv.ALLOWED_HOSTS_LIST.includes('api.brisashospedaje.cl'));
+
+  const vercelPreviewEnv = parseEnv({
+    VERCEL: '1',
+    VERCEL_ENV: 'preview',
+    VERCEL_URL: 'brisas-git-preview.vercel.app',
+  });
+  assert.equal(vercelPreviewEnv.FLOW_MOCK, false);
+  assert.equal(vercelPreviewEnv.AUTH_DEV_BYPASS, false);
+  assert.ok(vercelPreviewEnv.ALLOWED_HOSTS_LIST.includes('brisas-git-preview.vercel.app'));
+});
+
+test('[Hardening] WhatsApp webhook: HMAC-SHA256 verification, strict Zod payload, and production verify_token guard', async () => {
+  const appSecret = 'wa-app-secret-0123456789abcdef';
+  const bodyObj = { object: 'whatsapp_business_account', entry: [{ id: 'ent-1', changes: [] }] };
+  const rawBuf = Buffer.from(JSON.stringify(bodyObj), 'utf8');
+  const validSig = `sha256=${crypto.createHmac('sha256', appSecret).update(rawBuf).digest('hex')}`;
+
+  assert.equal(
+    verifyWhatsAppSignature({ rawBody: rawBuf, signatureHeader: validSig, appSecret }),
+    true
+  );
+  assert.equal(
+    verifyWhatsAppSignature({
+      rawBody: rawBuf,
+      signatureHeader: 'sha256=' + '0'.repeat(64),
+      appSecret,
+    }),
+    false
+  );
+  assert.equal(
+    verifyWhatsAppSignature({ rawBody: rawBuf, signatureHeader: validSig, appSecret: '' }),
+    false
+  );
+
+  // Unconfigured secret -> 503 fail closed
+  const unconfiguredApp = express();
+  unconfiguredApp.use(
+    express.json({
+      verify(req, _res, buf) {
+        req.rawBody = buf;
+      },
+    })
+  );
+  unconfiguredApp.use(
+    '/api',
+    createChatRouter({
+      config: {
+        NODE_ENV: 'production',
+        WHATSAPP_APP_SECRET: '',
+        WHATSAPP_VERIFY_TOKEN: 'brisas-whatsapp-verify-token',
+      },
+    })
+  );
+  unconfiguredApp.use(errorHandler);
+
+  const defaultVerifyInProd = await invokeAppWithoutSocket(unconfiguredApp, {
+    method: 'GET',
+    url: '/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=brisas-whatsapp-verify-token&hub.challenge=ch1',
+  });
+  assert.equal(defaultVerifyInProd.statusCode, 503);
+  assert.equal(defaultVerifyInProd.body.error.code, 'WEBHOOK_NOT_CONFIGURED');
+
+  const unsignedPostRes = await invokeAppWithoutSocket(unconfiguredApp, {
+    method: 'POST',
+    url: '/api/webhooks/whatsapp',
+    jsonBody: bodyObj,
+  });
+  assert.equal(unsignedPostRes.statusCode, 503);
+  assert.equal(unsignedPostRes.body.error.code, 'WEBHOOK_NOT_CONFIGURED');
+
+  // Configured secret -> enforces HMAC and Zod
+  const securedApp = express();
+  securedApp.use(
+    express.json({
+      verify(req, _res, buf) {
+        req.rawBody = buf;
+      },
+    })
+  );
+  securedApp.use(
+    '/api',
+    createChatRouter({
+      config: {
+        NODE_ENV: 'production',
+        WHATSAPP_APP_SECRET: appSecret,
+        WHATSAPP_VERIFY_TOKEN: 'custom-prod-wa-verify-token',
+      },
+    })
+  );
+  securedApp.use(errorHandler);
+
+  const validVerifyProd = await invokeAppWithoutSocket(securedApp, {
+    method: 'GET',
+    url: '/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=custom-prod-wa-verify-token&hub.challenge=ok-99',
+  });
+  assert.equal(validVerifyProd.statusCode, 200);
+  assert.equal(validVerifyProd.body, 'ok-99');
+
+  const badSigPost = await invokeAppWithoutSocket(securedApp, {
+    method: 'POST',
+    url: '/api/webhooks/whatsapp',
+    headers: { 'x-hub-signature-256': `sha256=${'a'.repeat(64)}` },
+    jsonBody: bodyObj,
+  });
+  assert.equal(badSigPost.statusCode, 403);
+  assert.equal(badSigPost.body.error.code, 'INVALID_SIGNATURE');
+
+  const validSigBadBody = { ...bodyObj, unexpectedKey: 'nope' };
+  const badBodyRaw = Buffer.from(JSON.stringify(validSigBadBody), 'utf8');
+  const validSigForBadBody = `sha256=${crypto.createHmac('sha256', appSecret).update(badBodyRaw).digest('hex')}`;
+  const strictZodReject = await invokeAppWithoutSocket(securedApp, {
+    method: 'POST',
+    url: '/api/webhooks/whatsapp',
+    headers: { 'x-hub-signature-256': validSigForBadBody },
+    jsonBody: validSigBadBody,
+  });
+  assert.equal(strictZodReject.statusCode, 400);
+  assert.equal(strictZodReject.body.error.code, 'VALIDATION_ERROR');
+
+  const validSigPost = await invokeAppWithoutSocket(securedApp, {
+    method: 'POST',
+    url: '/api/webhooks/whatsapp',
+    headers: { 'x-hub-signature-256': validSig },
+    jsonBody: bodyObj,
+  });
+  assert.equal(validSigPost.statusCode, 200);
+});
+
+test('[Hardening] Incidents & emails: category enum and CR/LF header injection sanitization', () => {
+  const invalidCategory = createIncidentBodySchema.safeParse({
+    category: 'categoria_inventada\r\nBcc: evil@attacker.tld',
+    customerName: 'Ana\r\nBcc: evil@attacker.tld',
+    customerPhone: '+56 9 1234 5678',
+    description: 'Se corto la luz en la cabaña 2',
+  });
+  assert.equal(invalidCategory.success, false);
+
+  const validIncident = createIncidentBodySchema.safeParse({
+    category: 'agua_caliente',
+    customerName: 'Ana\r\nRiquelme',
+    customerPhone: '+56 9 1234 5678',
+    description: 'No sale agua caliente en la ducha',
+  });
+  assert.equal(validIncident.success, true);
+  assert.equal(validIncident.data.customerName.includes('\r'), false);
+  assert.equal(validIncident.data.customerName.includes('\n'), false);
+
+  const renderedAlert = renderOwnerIncidentAlert({
+    ticketCode: 'INC-101\r\nBcc: evil@attacker.tld',
+    category: 'otro',
+    priority: 'alta',
+    customerName: 'Carlos\r\nSubject: Hijacked',
+    customerPhone: '+56 9 1234 5678',
+    description: 'Prueba alerta',
+  });
+  assert.equal(renderedAlert.subject.includes('\r'), false);
+  assert.equal(renderedAlert.subject.includes('\n'), false);
+});
+
+test('[Hardening] enforceHttps: blocks poisoned Host headers and untrusted hosts outside ALLOWED_HOSTS_LIST', () => {
+  const mw = createEnforceHttpsMiddleware({
+    FORCE_HTTPS: true,
+    ALLOWED_HOSTS_LIST: ['brisashospedaje.vercel.app'],
+  });
+
+  for (const poisonedHost of ['evil.com@brisashospedaje.vercel.app', 'evil.com/path', 'attacker.tld']) {
+    const { req, res } = createMockReqRes({
+      method: 'GET',
+      url: '/reservar',
+      headers: { host: poisonedHost },
+      secure: false,
+    });
+    let nextCalled = false;
+    mw(req, res, () => {
+      nextCalled = true;
+    });
+    assert.equal(nextCalled, false);
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.body.error.code, 'INVALID_HOST');
+  }
+
+  let redirected = null;
+  let okNextCalled = false;
+  const { req: okReq, res: okRes } = createMockReqRes({
+    method: 'GET',
+    url: '/reservar?unit=brisa-marina',
+    headers: { host: 'brisashospedaje.vercel.app' },
+    secure: false,
+  });
+  okRes.redirect = (code, target) => {
+    redirected = { code, target };
+    return okRes;
+  };
+  mw(okReq, okRes, () => {
+    okNextCalled = true;
+  });
+  assert.equal(okNextCalled, false);
+  assert.deepEqual(redirected, {
+    code: 308,
+    target: 'https://brisashospedaje.vercel.app/reservar?unit=brisa-marina',
+  });
+});
+
+test('[Hardening] Admin logout revokes session_version server-side and cancellation requires reason', async () => {
+  const { ids, state, router } = createAdminStateHarness();
+
+  const loginRes = await invokeAdminApi(router, {
+    method: 'POST',
+    url: '/api/admin/auth/login',
+    headers: { 'x-requested-with': 'fetch' },
+    jsonBody: { email: 'riquelmeana214@gmail.com', password: 'OwnerPass2026!' },
+  });
+  assert.equal(loginRes.statusCode, 200);
+  const rawSetCookie = loginRes.res.getHeader('set-cookie')[0];
+  assert.ok(rawSetCookie.includes('SameSite=Strict'));
+  const sessionCookie = decodeURIComponent(rawSetCookie.split(';')[0]);
+
+  const meBeforeLogout = await invokeAdminApi(router, {
+    method: 'GET',
+    url: '/api/admin/auth/me',
+    headers: { cookie: rawSetCookie.split(';')[0] },
+  });
+  assert.equal(meBeforeLogout.statusCode, 200);
+
+  const logoutRes = await invokeAdminApi(router, {
+    method: 'POST',
+    url: '/api/admin/auth/logout',
+    headers: {
+      cookie: rawSetCookie.split(';')[0],
+      'x-requested-with': 'fetch',
+    },
+  });
+  assert.equal(logoutRes.statusCode, 204);
+  const ownerRow = state.adminUsers.find((u) => u.id === ids.owner1Id);
+  assert.equal(ownerRow.session_version, 2);
+  assert.ok(sessionCookie.includes(ADMIN_SESSION_COOKIE));
+
+  // Previously issued cookie must now be rejected (401) because session_version incremented
+  const meAfterLogout = await invokeAdminApi(router, {
+    method: 'GET',
+    url: '/api/admin/auth/me',
+    headers: { cookie: rawSetCookie.split(';')[0] },
+  });
+  assert.equal(meAfterLogout.statusCode, 401);
+  assert.equal(meAfterLogout.body.error.code, 'UNAUTHORIZED');
+
+  // Cancelled status requires reason >= 3 chars in backend schema
+  assert.equal(
+    transitionBookingStatusBodySchema.safeParse({ status: 'cancelled', reason: '' }).success,
+    false
+  );
+  assert.equal(
+    transitionBookingStatusBodySchema.safeParse({ status: 'cancelled', reason: 'ab' }).success,
+    false
+  );
+  assert.equal(
+    transitionBookingStatusBodySchema.safeParse({
+      status: 'cancelled',
+      reason: 'Cliente solicitó anulación',
+    }).success,
+    true
+  );
+});
+
+test('[Hardening] Admin payment void/refund flags requires_attention when confirmed booking drops below amountDueNow', async () => {
+  const { ids, state, adminService } = createAdminStateHarness();
+  const actor = { id: ids.owner1Id, email: 'riquelmeana214@gmail.com', role: 'owner' };
+
+  const firstVoid = await adminService.voidPayment(actor, ids.transferPaymentId, {
+    reason: 'Ajuste parcial de transferencia',
+  });
+  assert.equal(firstVoid.booking.totals.amountPaid, 55000);
+  assert.equal(firstVoid.booking.requiresAttention, false);
+
+  const secondVoid = await adminService.voidPayment(actor, ids.cashPaymentId, {
+    reason: 'Anulación de efectivo: queda bajo abono requerido',
+  });
+  assert.equal(secondVoid.booking.totals.amountPaid, 30000);
+  assert.equal(secondVoid.booking.requiresAttention, true);
+
+  const bookingInState = state.bookings.find((b) => b.id === ids.confirmedBookingId);
+  assert.equal(bookingInState.requires_attention, true);
+  assert.ok(bookingInState.attention_reason.includes('abono requerido'));
+});
+
+test('[Hardening] Cron sweep endpoint enforces Bearer CRON_SECRET and rejects dev secret in production', async () => {
+  const executedQueries = [];
+  const mockDb = async (sql) => {
+    executedQueries.push(sql);
+    if (sql.includes("SET status = 'expired'::booking_status")) {
+      return { rows: [{ id: '33333333-3333-4333-8333-999999999991' }] };
+    }
+    if (sql.includes("SET status = 'completed'::booking_status")) {
+      return { rows: [{ id: '33333333-3333-4333-8333-999999999992' }] };
+    }
+    return { rows: [] };
+  };
+
+  const unconfiguredProdCron = express();
+  unconfiguredProdCron.use(
+    '/api',
+    createCronRouter({
+      dbQuery: mockDb,
+      runTx: (fn) => fn({ query: mockDb }),
+      config: { NODE_ENV: 'production', CRON_SECRET: 'dev-cron-secret' },
+    })
+  );
+  unconfiguredProdCron.use(errorHandler);
+
+  const res503 = await invokeAppWithoutSocket(unconfiguredProdCron, {
+    method: 'GET',
+    url: '/api/cron/sweep',
+    headers: { authorization: 'Bearer dev-cron-secret' },
+  });
+  assert.equal(res503.statusCode, 503);
+  assert.equal(res503.body.error.code, 'CRON_NOT_CONFIGURED');
+
+  const prodCronApp = express();
+  prodCronApp.use(
+    '/api',
+    createCronRouter({
+      dbQuery: mockDb,
+      runTx: (fn) => fn({ query: mockDb }),
+      config: { NODE_ENV: 'production', CRON_SECRET: 'prod-cron-secret-987654321' },
+    })
+  );
+  prodCronApp.use(errorHandler);
+
+  const res401 = await invokeAppWithoutSocket(prodCronApp, {
+    method: 'GET',
+    url: '/api/cron/sweep',
+    headers: { authorization: 'Bearer wrong-token' },
+  });
+  assert.equal(res401.statusCode, 401);
+
+  const res200 = await invokeAppWithoutSocket(prodCronApp, {
+    method: 'GET',
+    url: '/api/cron/sweep',
+    headers: { authorization: 'Bearer prod-cron-secret-987654321' },
+  });
+  assert.equal(res200.statusCode, 200);
+  assert.equal(res200.body.ok, true);
+  assert.equal(res200.body.expiredCount, 1);
+  assert.equal(res200.body.completedCount, 1);
+  assert.ok(executedQueries.some((sql) => sql.includes('booking_expired')));
+  assert.ok(executedQueries.some((sql) => sql.includes('booking_completed')));
+});
+
+test('[Hardening] bookingCookie tokens verify strictly against dedicated BOOKING_SESSION_SECRET', () => {
+  const token = createSignedBookingSessionToken(
+    'BQ-HARD01',
+    'hash-value-001',
+    'dedicated-booking-secret-123456'
+  );
+  assert.equal(
+    verifySignedBookingSessionToken(
+      'BQ-HARD01',
+      'hash-value-001',
+      token,
+      'dedicated-booking-secret-123456'
+    ),
+    true
+  );
+  assert.equal(
+    verifySignedBookingSessionToken(
+      'BQ-HARD01',
+      'hash-value-001',
+      token,
+      'different-flow-secret-654321'
+    ),
+    false
+  );
 });

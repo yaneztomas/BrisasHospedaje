@@ -8,7 +8,7 @@ export const BOOKING_SESSION_COOKIE = 'brisas_booking_session';
 export function createSignedBookingSessionToken(
   code,
   accessTokenHash,
-  secret = env.FLOW_SECRET_KEY
+  secret = env.BOOKING_SESSION_SECRET || env.FLOW_SECRET_KEY
 ) {
   if (!code || !accessTokenHash || !secret) {
     return '';
@@ -25,7 +25,7 @@ export function verifySignedBookingSessionToken(
   code,
   accessTokenHash,
   candidateToken,
-  secret = env.FLOW_SECRET_KEY
+  secret = env.BOOKING_SESSION_SECRET || env.FLOW_SECRET_KEY
 ) {
   if (
     typeof candidateToken !== 'string' ||
@@ -132,7 +132,10 @@ export function setBookingSessionCookie(
     createSignedBookingSessionToken(
       code,
       accessTokenHash,
-      config.FLOW_SECRET_KEY || env.FLOW_SECRET_KEY
+      config.BOOKING_SESSION_SECRET ||
+        config.FLOW_SECRET_KEY ||
+        env.BOOKING_SESSION_SECRET ||
+        env.FLOW_SECRET_KEY
     );
   if (!code || !cookieToken) {
     return;

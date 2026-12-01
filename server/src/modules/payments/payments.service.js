@@ -1,6 +1,7 @@
 import { query as defaultQuery } from '../../db/pool.js';
 import { withTransaction } from '../../db/tx.js';
 import { env } from '../../config/env.js';
+import { createSignedBookingSessionToken } from '../../lib/bookingCookie.js';
 import { notFound } from '../../lib/errors.js';
 import { randomToken, sha256 } from '../../lib/tokens.js';
 import {
@@ -133,6 +134,9 @@ export async function processFlowToken(flowToken, source = 'webhook') {
     const currencyMatches = String(flowStatus.currency || 'CLP') === 'CLP';
     const amountMatches = Number(flowStatus.amount) === Number(payment.amount);
     const hasMismatch = !commerceMatches || !currencyMatches || !amountMatches;
+    const wasNonPendingAttempt = payment.status !== 'pending';
+    const nextAmountPaid = Number(booking.amount_paid) + Number(payment.amount);
+    const isOverpaid = nextAmountPaid > Number(booking.total_amount);
 
     if (flowStatusCode === 2) {
       const paidDate = flowStatus.paymentData?.date
@@ -158,7 +162,21 @@ export async function processFlowToken(flowToken, source = 'webhook') {
       let requiresAttention = booking.requires_attention;
       let attentionReason = booking.attention_reason;
 
-      if (hasMismatch) {
+      if (wasNonPendingAttempt) {
+        requiresAttention = true;
+        attentionReason =
+          'Pago recibido sobre un intento previamente anulado o rechazado: verificar posible doble pago.';
+        await client.query(
+          `
+          UPDATE bookings
+          SET amount_paid = amount_paid + $2,
+              requires_attention = true,
+              attention_reason = $3
+          WHERE id = $1
+          `,
+          [booking.id, payment.amount, attentionReason]
+        );
+      } else if (hasMismatch) {
         requiresAttention = true;
         attentionReason =
           'El monto o commerceOrder devuelto por Flow no coincide con el pago registrado.';
@@ -174,8 +192,10 @@ export async function processFlowToken(flowToken, source = 'webhook') {
         );
       } else if (booking.status === 'pending_payment') {
         nextBookingStatus = 'confirmed';
-        requiresAttention = false;
-        attentionReason = null;
+        requiresAttention = isOverpaid;
+        attentionReason = isOverpaid
+          ? 'Sobrepago detectado: el monto pagado supera el total de la reserva.'
+          : null;
         await client.query(
           `
           UPDATE bookings
@@ -183,15 +203,19 @@ export async function processFlowToken(flowToken, source = 'webhook') {
               confirmed_at = now(),
               expires_at = NULL,
               amount_paid = amount_paid + $2,
-              requires_attention = false,
-              attention_reason = NULL
+              requires_attention = $3,
+              attention_reason = $4
           WHERE id = $1
           `,
-          [booking.id, payment.amount]
+          [booking.id, payment.amount, requiresAttention, attentionReason]
         );
       } else if (booking.status === 'expired') {
         await client.query('SAVEPOINT sp_reactivate_expired');
         try {
+          requiresAttention = isOverpaid;
+          attentionReason = isOverpaid
+            ? 'Sobrepago detectado: el monto pagado supera el total de la reserva.'
+            : booking.attention_reason;
           await client.query(
             `
             UPDATE bookings
@@ -199,10 +223,12 @@ export async function processFlowToken(flowToken, source = 'webhook') {
                 confirmed_at = now(),
                 expires_at = NULL,
                 expired_at = NULL,
-                amount_paid = amount_paid + $2
+                amount_paid = amount_paid + $2,
+                requires_attention = $3,
+                attention_reason = $4
             WHERE id = $1
             `,
-            [booking.id, payment.amount]
+            [booking.id, payment.amount, requiresAttention, attentionReason]
           );
           await client.query('RELEASE SAVEPOINT sp_reactivate_expired');
           nextBookingStatus = 'confirmed';
@@ -240,10 +266,25 @@ export async function processFlowToken(flowToken, source = 'webhook') {
           [booking.id, payment.amount, attentionReason]
         );
       } else {
-        await client.query(
-          `UPDATE bookings SET amount_paid = amount_paid + $2 WHERE id = $1`,
-          [booking.id, payment.amount]
-        );
+        if (isOverpaid) {
+          requiresAttention = true;
+          attentionReason = 'Sobrepago detectado: el monto pagado supera el total de la reserva.';
+          await client.query(
+            `
+            UPDATE bookings
+            SET amount_paid = amount_paid + $2,
+                requires_attention = true,
+                attention_reason = $3
+            WHERE id = $1
+            `,
+            [booking.id, payment.amount, attentionReason]
+          );
+        } else {
+          await client.query(
+            `UPDATE bookings SET amount_paid = amount_paid + $2 WHERE id = $1`,
+            [booking.id, payment.amount]
+          );
+        }
       }
 
       await client.query(
@@ -266,6 +307,7 @@ export async function processFlowToken(flowToken, source = 'webhook') {
             flowOrder: flowStatus.flowOrder,
             amount: payment.amount,
             methodDetail,
+            previousPaymentStatus: payment.status,
             requiresAttention,
             attentionReason,
           }),
@@ -278,7 +320,8 @@ export async function processFlowToken(flowToken, source = 'webhook') {
         result: 'paid',
         bookingId: booking.id,
         paymentId: payment.id,
-        shouldSendConfirmedEmails: nextBookingStatus === 'confirmed' && !hasMismatch,
+        shouldSendConfirmedEmails:
+          !wasNonPendingAttempt && nextBookingStatus === 'confirmed' && !hasMismatch,
       };
     }
 
@@ -390,26 +433,34 @@ export async function processFlowToken(flowToken, source = 'webhook') {
     };
   }
 
-  let freshAccessToken = null;
-  let emails = [];
-
-  if (txOutcome.shouldSendConfirmedEmails) {
-    freshAccessToken = randomToken(32);
-    await defaultQuery('UPDATE bookings SET access_token_hash = $1 WHERE id = $2', [
-      sha256(freshAccessToken),
-      txOutcome.bookingId,
-    ]);
-  }
-
   const [relations, settings] = await Promise.all([
     findBookingWithRelationsById(txOutcome.bookingId),
     getBusinessSettings(),
   ]);
 
+  let freshAccessToken = null;
+  let emails = [];
+
+  if (txOutcome.shouldSendConfirmedEmails && !relations.booking.access_token_hash) {
+    freshAccessToken = randomToken(32);
+    const tokenHash = sha256(freshAccessToken);
+    await defaultQuery('UPDATE bookings SET access_token_hash = $1 WHERE id = $2', [
+      tokenHash,
+      txOutcome.bookingId,
+    ]);
+    relations.booking.access_token_hash = tokenHash;
+  }
+
   const targetPayment =
     relations.payments.find((p) => p.id === txOutcome.paymentId) || relations.payments[0];
 
   if (txOutcome.shouldSendConfirmedEmails) {
+    const emailAccessToken =
+      freshAccessToken ||
+      createSignedBookingSessionToken(
+        relations.booking.code,
+        relations.booking.access_token_hash
+      );
     emails = await sendConfirmedBookingEmails({
       booking: {
         id: relations.booking.id,
@@ -437,7 +488,7 @@ export async function processFlowToken(flowToken, source = 'webhook') {
         address: relations.booking.location_address,
       },
       extras: relations.extras,
-      accessToken: freshAccessToken,
+      accessToken: emailAccessToken,
       settings,
     });
   }

@@ -480,4 +480,39 @@ describe('[Caja Negra] Admin Portal UI flows & security boundaries', () => {
     });
     expect(screen.queryByRole('button', { name: /^Limpiar$/i })).not.toBeInTheDocument();
   });
+
+  it('Hardening: validateRut rejects punctuation-only inputs and mockApi enforces terminal booking states', async () => {
+    expect(validateRut('')).toBe(true);
+    expect(validateRut('---')).toBe(false);
+    expect(validateRut('...')).toBe(false);
+    expect(validateRut('12.345.678-5')).toBe(true);
+
+    resetMockStore();
+    await mockApi.admin.devLogin({ email: 'riquelmeana214@gmail.com' });
+    const { items } = await mockApi.admin.getBookings({ pageSize: 50 });
+    const completed = items.find((b) => b.status === 'completed');
+    const cancelled = items.find((b) => b.status === 'cancelled');
+
+    if (completed) {
+      const detail = await mockApi.admin.getBooking(completed.id);
+      expect(detail.allowedNextStatuses).toEqual([]);
+      await expect(
+        mockApi.admin.changeBookingStatus(completed.id, {
+          status: 'confirmed',
+          reason: 'Intentar reabrir estadía completada',
+        })
+      ).rejects.toThrow();
+    }
+
+    if (cancelled) {
+      const detail = await mockApi.admin.getBooking(cancelled.id);
+      expect(detail.allowedNextStatuses).toEqual([]);
+      await expect(
+        mockApi.admin.changeBookingStatus(cancelled.id, {
+          status: 'pending_payment',
+          reason: 'Intentar reabrir reserva cancelada',
+        })
+      ).rejects.toThrow();
+    }
+  });
 });

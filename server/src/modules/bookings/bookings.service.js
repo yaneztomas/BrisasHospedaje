@@ -54,14 +54,9 @@ function throwForQuoteIssue(issues) {
   throw unprocessable(first.code, first.message, issues);
 }
 
-async function loadExistingIdempotentBooking(bookingId, requestHash, queryFn = defaultQuery) {
+async function loadExistingIdempotentBooking(bookingId) {
   const full = await findBookingWithRelationsById(bookingId);
   const pendingPayment = full.payments.find((p) => p.status === 'pending') || full.payments[0];
-  const freshToken = randomToken(32);
-  await queryFn('UPDATE bookings SET access_token_hash = $1 WHERE id = $2', [
-    sha256(freshToken),
-    bookingId,
-  ]);
 
   return {
     booking: {
@@ -93,7 +88,7 @@ async function loadExistingIdempotentBooking(bookingId, requestHash, queryFn = d
       currency: full.booking.currency,
       expiresAt: full.booking.expires_at,
     },
-    accessToken: freshToken,
+    accessToken: null,
     payment: pendingPayment
       ? {
           provider: pendingPayment.provider,
@@ -592,9 +587,20 @@ export async function retryBookingPayment(code, rawToken) {
     }
 
     const settings = await getBusinessSettings(client);
-    const newExpiresAt = new Date(Date.now() + settings.holdMinutes * 60_000);
+    const remainingDueNow = Number(booking.amount_due_now) - Number(booking.amount_paid);
+    if (remainingDueNow <= 0) {
+      throw conflict(
+        'ALREADY_PAID',
+        'El monto requerido para esta reserva ya fue cubierto.'
+      );
+    }
 
-    if (booking.status === 'expired') {
+    const newExpiresAt = new Date(Date.now() + settings.holdMinutes * 60_000);
+    const wasExpired = booking.status === 'expired';
+    const previousExpiresAt = booking.expires_at;
+    const previousExpiredAt = booking.expired_at;
+
+    if (wasExpired) {
       const { rows: blockRows } = await client.query(
         `
         SELECT id FROM date_blocks
@@ -663,10 +669,7 @@ export async function retryBookingPayment(code, rawToken) {
     const attemptNumber = Number(countRows[0].total) + 1;
     const commerceOrder = `${booking.code}-${attemptNumber}`;
 
-    const amountToPay = Math.max(
-      1,
-      Number(booking.amount_due_now) - Number(booking.amount_paid)
-    );
+    const amountToPay = Math.trunc(remainingDueNow);
 
     const { rows: paymentRows } = await client.query(
       `
@@ -684,6 +687,9 @@ export async function retryBookingPayment(code, rawToken) {
       accommodation: acc,
       payment: paymentRows[0],
       settings,
+      wasExpired,
+      previousExpiresAt,
+      previousExpiredAt,
     };
   });
 
@@ -692,26 +698,77 @@ export async function retryBookingPayment(code, rawToken) {
     txResult.booking.check_out
   )}`;
 
-  const flowResponse = await createFlowPayment({
-    commerceOrder: txResult.payment.commerce_order,
-    subject,
-    amount: txResult.payment.amount,
-    email: txResult.booking.contact_email,
-    bookingCode: txResult.booking.code,
-    timeoutSeconds: txResult.settings.holdMinutes * 60,
-  });
+  let flowResponse;
+  try {
+    flowResponse = await createFlowPayment({
+      commerceOrder: txResult.payment.commerce_order,
+      subject,
+      amount: txResult.payment.amount,
+      email: txResult.booking.contact_email,
+      bookingCode: txResult.booking.code,
+      timeoutSeconds: txResult.settings.holdMinutes * 60,
+    });
 
-  await defaultQuery(
-    `
-    UPDATE payments
-    SET flow_token = $1,
-        flow_order = $2,
-        payment_url = $3,
-        flow_status = 1
-    WHERE id = $4
-    `,
-    [flowResponse.token, flowResponse.flowOrder, flowResponse.redirectUrl, txResult.payment.id]
-  );
+    await defaultQuery(
+      `
+      UPDATE payments
+      SET flow_token = $1,
+          flow_order = $2,
+          payment_url = $3,
+          flow_status = 1
+      WHERE id = $4
+      `,
+      [flowResponse.token, flowResponse.flowOrder, flowResponse.redirectUrl, txResult.payment.id]
+    );
+  } catch (err) {
+    await withTransaction(async (client) => {
+      await client.query(
+        `
+        UPDATE payments
+        SET status = 'cancelled'::payment_status,
+            raw_payload = COALESCE(raw_payload, '{}'::jsonb) || jsonb_build_object('retryError', $2::text)
+        WHERE id = $1 AND status = 'pending'::payment_status
+        `,
+        [txResult.payment.id, String(err?.message || 'FLOW_RETRY_FAILED')]
+      );
+
+      if (txResult.wasExpired) {
+        await client.query(
+          `
+          UPDATE bookings
+          SET status = 'expired'::booking_status,
+              expires_at = $2,
+              expired_at = COALESCE($3, now())
+          WHERE id = $1 AND status = 'pending_payment'::booking_status
+          `,
+          [txResult.booking.id, txResult.previousExpiresAt, txResult.previousExpiredAt]
+        );
+      }
+
+      await client.query(
+        `
+        INSERT INTO booking_events (
+          booking_id, event_type, from_status, to_status, actor_type, data
+        )
+        VALUES (
+          $1, 'payment_retry_failed', $2::booking_status, $3::booking_status, 'system', $4::jsonb
+        )
+        `,
+        [
+          txResult.booking.id,
+          txResult.booking.status,
+          txResult.wasExpired ? 'expired' : txResult.booking.status,
+          JSON.stringify({
+            paymentId: txResult.payment.id,
+            commerceOrder: txResult.payment.commerce_order,
+            error: String(err?.message || 'Error al crear intento en Flow'),
+          }),
+        ]
+      );
+    }).catch(() => {});
+
+    throw err;
+  }
 
   return {
     payment: {

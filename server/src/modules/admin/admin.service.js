@@ -7,6 +7,7 @@ import {
   signAdminSessionToken,
   verifyAdminPassword,
 } from '../../lib/adminAuth.js';
+import { createSignedBookingSessionToken } from '../../lib/bookingCookie.js';
 import { todayInSantiago } from '../../lib/dates.js';
 import { conflict, notFound, unauthorized, unprocessable } from '../../lib/errors.js';
 import { randomToken, sha256 } from '../../lib/tokens.js';
@@ -19,7 +20,7 @@ import { canTransitionBookingStatus, getAllowedNextStatuses } from './bookingSta
 
 const ADMIN_SAFE_COLUMNS = `
   id, email, full_name, picture_url, role, is_active,
-  phone, job_title, notes, password_updated_at,
+  phone, job_title, notes, password_updated_at, session_version,
   last_login_at, created_at, updated_at
 `;
 
@@ -214,6 +215,9 @@ function formatBookingEventRow(ev) {
     notes_updated: 'Notas / alerta actualizadas',
     email_resent: 'Correo reenviado desde administración',
     email_sent: 'Correo enviado desde administración',
+    payment_retry_failed: 'Error al iniciar reintento en Flow',
+    booking_expired: 'Reserva expirada por vencimiento',
+    booking_completed: 'Estadía completada',
   };
 
   const actorFallback =
@@ -410,6 +414,11 @@ export function createAdminService({
 } = {}) {
   const sessionSecret = config.ADMIN_SESSION_SECRET || env.ADMIN_SESSION_SECRET;
   const sessionHours = config.ADMIN_SESSION_HOURS ?? env.ADMIN_SESSION_HOURS;
+  const bookingSessionSecret =
+    config.BOOKING_SESSION_SECRET ||
+    config.FLOW_SECRET_KEY ||
+    env.BOOKING_SESSION_SECRET ||
+    env.FLOW_SECRET_KEY;
 
   function signTokenForRow(row) {
     return signAdminSessionToken(
@@ -418,18 +427,43 @@ export function createAdminService({
         email: row.email,
         role: row.role,
         pv: getPasswordVersion(row.password_updated_at),
+        sv: Number(row.session_version ?? 1),
       },
       sessionSecret,
       sessionHours
     );
   }
 
-  async function rotateBookingAccessToken(bookingId) {
+  async function logoutAdmin(adminId) {
+    await dbQuery(
+      `
+      UPDATE admin_users
+      SET session_version = COALESCE(session_version, 1) + 1
+      WHERE id = $1
+      `,
+      [adminId]
+    );
+    return { ok: true };
+  }
+
+  async function resolveBookingAccessToken(booking) {
+    if (!booking?.id) {
+      return null;
+    }
+    if (booking.access_token_hash && booking.code) {
+      return createSignedBookingSessionToken(
+        booking.code,
+        booking.access_token_hash,
+        bookingSessionSecret
+      );
+    }
     const rawToken = randomToken(32);
+    const tokenHash = sha256(rawToken);
     await dbQuery('UPDATE bookings SET access_token_hash = $1 WHERE id = $2', [
-      sha256(rawToken),
-      bookingId,
+      tokenHash,
+      booking.id,
     ]);
+    booking.access_token_hash = tokenHash;
     return rawToken;
   }
 
@@ -1337,7 +1371,7 @@ export function createAdminService({
         };
 
         if (txResult.targetStatus === 'confirmed') {
-          const accessToken = await rotateBookingAccessToken(bookingId);
+          const accessToken = await resolveBookingAccessToken(relations.booking);
           await emailService.sendBookingEmail({
             template: 'customer_booking_confirmed',
             recipientRole: 'customer',
@@ -1417,6 +1451,9 @@ export function createAdminService({
       const newAmountPaid = await recalculateBookingAmountPaid(bookingId, client);
       const shouldConfirm =
         booking.status === 'pending_payment' && newAmountPaid >= Number(booking.amount_due_now);
+      const isOverpaid = newAmountPaid > Number(booking.total_amount);
+      const overpayReason =
+        'Sobrepago manual registrado: el monto pagado supera el total de la reserva.';
 
       if (shouldConfirm) {
         try {
@@ -1426,11 +1463,11 @@ export function createAdminService({
             SET status = 'confirmed'::booking_status,
                 confirmed_at = COALESCE(confirmed_at, now()),
                 expires_at = NULL,
-                requires_attention = false,
-                attention_reason = NULL
+                requires_attention = $2,
+                attention_reason = $3
             WHERE id = $1
             `,
-            [bookingId]
+            [bookingId, isOverpaid, isOverpaid ? overpayReason : null]
           );
         } catch (err) {
           if (err.code === '23P01') {
@@ -1453,7 +1490,7 @@ export function createAdminService({
 
         await recordAdminBookingEvent(client, {
           bookingId,
-          eventType: 'payment_confirmed',
+          eventType: isOverpaid ? 'attention_flagged' : 'payment_confirmed',
           fromStatus: booking.status,
           toStatus: 'confirmed',
           adminUserId: adminUser.id,
@@ -1463,12 +1500,25 @@ export function createAdminService({
             amount,
             reference: reference ?? null,
             newAmountPaid,
+            ...(isOverpaid ? { requiresAttention: true, attentionReason: overpayReason } : {}),
           },
         });
       } else {
+        if (isOverpaid) {
+          await client.query(
+            `
+            UPDATE bookings
+            SET requires_attention = true,
+                attention_reason = $2
+            WHERE id = $1
+            `,
+            [bookingId, overpayReason]
+          );
+        }
+
         await recordAdminBookingEvent(client, {
           bookingId,
-          eventType: 'manual_payment_recorded',
+          eventType: isOverpaid ? 'attention_flagged' : 'manual_payment_recorded',
           fromStatus: booking.status,
           toStatus: booking.status,
           adminUserId: adminUser.id,
@@ -1478,6 +1528,7 @@ export function createAdminService({
             amount,
             reference: reference ?? null,
             newAmountPaid,
+            ...(isOverpaid ? { requiresAttention: true, attentionReason: overpayReason } : {}),
           },
         });
       }
@@ -1494,7 +1545,7 @@ export function createAdminService({
         loadSettings(),
       ]);
       if (relations) {
-        const accessToken = await rotateBookingAccessToken(bookingId);
+        const accessToken = await resolveBookingAccessToken(relations.booking);
         const targetPayment =
           relations.payments.find((p) => p.id === txOutcome.payment.id) || relations.payments[0];
         await emailService.sendConfirmedBookingEmails({
@@ -1548,7 +1599,7 @@ export function createAdminService({
 
     let sendResult;
     if (template === 'customer_booking_confirmed') {
-      const accessToken = await rotateBookingAccessToken(bookingId);
+      const accessToken = await resolveBookingAccessToken(relations.booking);
       sendResult = await emailService.sendBookingEmail({
         template: 'customer_booking_confirmed',
         recipientRole: 'customer',
@@ -1730,6 +1781,23 @@ export function createAdminService({
       );
 
       const newAmountPaid = await recalculateBookingAmountPaid(booking.id, client);
+      const belowDepositThreshold =
+        booking.status === 'confirmed' && newAmountPaid < Number(booking.amount_due_now);
+      const attentionReason = belowDepositThreshold
+        ? 'Pago anulado/reembolsado: el monto pagado quedó por debajo del abono requerido.'
+        : null;
+
+      if (belowDepositThreshold) {
+        await client.query(
+          `
+          UPDATE bookings
+          SET requires_attention = true,
+              attention_reason = $2
+          WHERE id = $1
+          `,
+          [booking.id, attentionReason]
+        );
+      }
 
       await recordAdminBookingEvent(client, {
         bookingId: booking.id,
@@ -1744,6 +1812,9 @@ export function createAdminService({
           reason,
           previousAmountPaid: Number(booking.amount_paid),
           newAmountPaid,
+          ...(belowDepositThreshold
+            ? { requiresAttention: true, attentionReason }
+            : {}),
         },
       });
 
@@ -1952,7 +2023,7 @@ export function createAdminService({
         if (relations) {
           const accessToken =
             row.template === 'customer_booking_confirmed'
-              ? await rotateBookingAccessToken(row.booking_id)
+              ? await resolveBookingAccessToken(relations.booking)
               : null;
 
           const rendered = renderEmailTemplate(row.template, {
@@ -2025,6 +2096,7 @@ export function createAdminService({
   return {
     login,
     devLogin,
+    logoutAdmin,
     getProfile,
     updateProfile,
     changePassword,
