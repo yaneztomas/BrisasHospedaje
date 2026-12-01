@@ -29,7 +29,14 @@ export function ServiceCard({ service }) {
         >
           {isAdditional ? 'Servicio Adicional' : 'Servicio Incluido'}
         </span>
-        <img src={service.image} alt={service.alt} loading="lazy" />
+        <img
+          src={service.image}
+          alt={service.alt}
+          width="1024"
+          height="575"
+          loading="lazy"
+          decoding="async"
+        />
       </div>
       <div className="service-card-body">
         <h3 className="service-card-title">{service.title}</h3>

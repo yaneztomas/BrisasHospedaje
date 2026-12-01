@@ -8,7 +8,7 @@ export function LocationMap() {
         <div className="map-wrapper-card">
           <div className="map-header-info">
             <div>
-              <h4>Ubicación {SITE_INFO.name}</h4>
+              <h2>Ubicación {SITE_INFO.name}</h2>
               <p>{SITE_INFO.address}</p>
             </div>
             <a

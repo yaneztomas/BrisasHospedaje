@@ -43,6 +43,9 @@ export function Navbar() {
             src="/img/logo.webp"
             alt={`Logo ${SITE_INFO.name}`}
             className="brand-logo-img"
+            width="48"
+            height="48"
+            decoding="async"
           />
           <div className="brand-text-wrap">
             <span className="brand-title">{SITE_INFO.brandTitle}</span>

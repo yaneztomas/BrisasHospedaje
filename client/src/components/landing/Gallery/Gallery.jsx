@@ -31,7 +31,14 @@ export function Gallery() {
                 }
               }}
             >
-              <img src={item.url} alt={item.alt} loading="lazy" />
+              <img
+                src={item.url}
+                alt={item.alt}
+                width="800"
+                height="600"
+                loading="lazy"
+                decoding="async"
+              />
               <div className="gallery-overlay">
                 <span className="gallery-caption">{item.caption}</span>
               </div>

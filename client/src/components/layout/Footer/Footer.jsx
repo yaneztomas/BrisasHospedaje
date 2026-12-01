@@ -44,8 +44,15 @@ export function Footer() {
       <div className="container">
         <div className="footer-top-grid">
           <div className="footer-brand-wrap">
-            <img src="/img/logo.webp" alt={`Logo ${SITE_INFO.name}`} />
-            <h4>{SITE_INFO.brandTitle}</h4>
+            <img
+              src="/img/logo.webp"
+              alt={`Logo ${SITE_INFO.name}`}
+              width="70"
+              height="70"
+              loading="lazy"
+              decoding="async"
+            />
+            <p className="footer-brand-title">{SITE_INFO.brandTitle}</p>
             <p>
               Tu escape perfecto frente al mar en el litoral de Chile. Cabañas y casa
               independiente pensadas para tu descanso, rodeadas de naturaleza, piscina y tinaja
@@ -54,7 +61,7 @@ export function Footer() {
           </div>
 
           <div className="footer-col">
-            <h5>Navegación</h5>
+            <h2 className="footer-col-title">Navegación</h2>
             <ul>
               {NAV_LINKS.map((item) => (
                 <li key={item.to || item.hash}>
@@ -71,7 +78,7 @@ export function Footer() {
           </div>
 
           <div className="footer-col">
-            <h5>Contacto</h5>
+            <h2 className="footer-col-title">Contacto</h2>
             <ul>
               <li>
                 <a href={SITE_INFO.mapsUrl} target="_blank" rel="noopener noreferrer">

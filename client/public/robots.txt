@@ -1,2 +1,7 @@
 User-agent: *
+Allow: /
 Disallow: /admin
+Disallow: /api/
+Disallow: /reserva/
+
+Sitemap: https://brisashospedaje.vercel.app/sitemap.xml

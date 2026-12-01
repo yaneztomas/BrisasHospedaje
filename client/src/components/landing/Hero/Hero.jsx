@@ -19,6 +19,10 @@ export function Hero() {
             src="/img/logo.webp"
             alt={`Logo ${SITE_INFO.name}`}
             className="hero-logo-img"
+            width="120"
+            height="120"
+            fetchPriority="high"
+            decoding="async"
           />
         </div>
 

@@ -23,7 +23,14 @@ export function LocationCard({ location, isSelected, onSelect }) {
       onClick={() => onSelect(location.slug)}
     >
       <div className={styles.media}>
-        <img src={imageSrc} alt={location.imageAlt || location.name} loading="lazy" />
+        <img
+          src={imageSrc}
+          alt={location.imageAlt || location.name}
+          width="1024"
+          height="576"
+          loading="lazy"
+          decoding="async"
+        />
         <div className={styles.mediaOverlay} />
       </div>
 

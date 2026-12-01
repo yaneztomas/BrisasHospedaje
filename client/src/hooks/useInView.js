@@ -4,16 +4,11 @@ export function useInView(
   ref,
   { threshold = 0.15, rootMargin = '0px 0px -40px 0px', once = true } = {}
 ) {
-  const [isVisible, setIsVisible] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    return !('IntersectionObserver' in window);
-  });
+  const [isVisible, setIsVisible] = useState(true);
 
   useEffect(() => {
     const el = ref?.current;
-    if (!el) return undefined;
-    if (!('IntersectionObserver' in window)) {
-      setIsVisible(true);
+    if (!el || typeof window === 'undefined' || !('IntersectionObserver' in window)) {
       return undefined;
     }
 

@@ -1,0 +1,17 @@
+{
+  "name": "Cabañas Brisas Quisqueñas",
+  "short_name": "Brisas Quisqueñas",
+  "description": "Cabañas equipadas y Casa Independiente en El Quisco, Litoral Central de Chile.",
+  "lang": "es-CL",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#0f2c42",
+  "background_color": "#f8fafc",
+  "icons": [
+    {
+      "src": "/img/logo.webp",
+      "sizes": "900x900",
+      "type": "image/webp"
+    }
+  ]
+}

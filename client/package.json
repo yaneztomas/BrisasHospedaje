@@ -9,7 +9,7 @@
   "description": "Frontend React + Vite para Cabañas Brisas Quisqueñas",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-ssr && node scripts/prerender.mjs",
     "preview": "vite preview",
     "test": "vitest run"
   },

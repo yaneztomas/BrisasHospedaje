@@ -48,7 +48,14 @@ export function BookingReceipt({ booking, payment, emails = [], accessToken }) {
     <div className={styles.receiptDocument}>
       <div className={styles.printBrandHeader}>
         <div className={styles.printBrandLeft}>
-          <img src="/img/logo.webp" alt={SITE_INFO.name} className={styles.printBrandLogo} />
+          <img
+            src="/img/logo.webp"
+            alt={SITE_INFO.name}
+            className={styles.printBrandLogo}
+            width="38"
+            height="38"
+            decoding="async"
+          />
           <div>
             <strong className={styles.printBrandTitle}>{SITE_INFO.name}</strong>
             <span className={styles.printBrandSubtitle}>{SITE_INFO.brandSubtitle}</span>

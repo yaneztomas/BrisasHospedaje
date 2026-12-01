@@ -56,7 +56,10 @@ export function CabinCard({ accommodation, reverse = false, id }) {
         <img
           src={coverImage.url}
           alt={coverImage.alt || accommodation.name}
+          width="768"
+          height="1024"
           loading="lazy"
+          decoding="async"
         />
       </div>
 

@@ -10,7 +10,10 @@ export function About() {
             <img
               src="/img/cabana-exterior.jpg"
               alt="Jardines y vista panorámica al océano en Cabañas Brisas Quisqueñas"
+              width="575"
+              height="1024"
               loading="lazy"
+              decoding="async"
             />
             <div className="image-experience-badge">
               <span>Jardines y Panorámica al Océano</span>
